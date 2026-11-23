@@ -15,4 +15,4 @@
         <button type="button" id="dongYXacNhan">${currentUser.quanLy and activeMenu == 'hoa-don' ? 'Xác nhận thanh toán' : 'Xác nhận thanh toán'}</button>
     </div>
 </dialog>
-<script src="/js/xac-nhan-thanh-toan.js?v=20261114-qr-payment-ui"></script>
+<script src="/js/xac-nhan-thanh-toan.js?v=20261119-pos-qr-direct"></script>

@@ -11,7 +11,7 @@
 <div class="header-icons">
     <c:choose>
         <c:when test="${not empty sessionScope.khachHangOnlineDangNhap}"><jsp:include page="/WEB-INF/view/layout/notification-bell.jsp"><jsp:param name="kenhChuong" value="khach"/></jsp:include></c:when>
-        <c:when test="${sessionScope.nguoiDungDangNhap.quanLy}"><jsp:include page="/WEB-INF/view/layout/notification-bell.jsp"><jsp:param name="kenhChuong" value="admin"/></jsp:include></c:when>
+        <c:when test="${currentUser.xuLyDonHang}"><jsp:include page="/WEB-INF/view/layout/notification-bell.jsp"><jsp:param name="kenhChuong" value="${currentUser.quanLy ? 'admin' : 'noi-bo'}"/></jsp:include></c:when>
     </c:choose>
     <a class="account-link cart-link" href="/gio-hang" aria-label="Giỏ hàng, ${soLuongTrongGio} sản phẩm" title="Giỏ hàng">
         <img src="/images/gio-hang.svg" alt="" width="24" height="24">

@@ -20,7 +20,7 @@ class TienKhachThanhToanTaiQuayTests {
         var gio=new GioHangTaiQuay();gio.themHoacCapNhat(new SanPhamTrongGio(1,"SP1","Giày","Trắng","40",1,5,new BigDecimal("1000000")));return gio;
     }
     private BanHangTaiQuayService service(JdbcTemplate jdbc) {
-        var service=spy(new BanHangTaiQuayService(jdbc));
+        var service=spy(new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class)));
         when(jdbc.queryForList(contains("WITH (UPDLOCK, HOLDLOCK)"),eq(10),eq(2))).thenReturn(List.of(Map.of("id",10)));
         when(jdbc.queryForList(contains("FROM chi_tiet_san_pham"),eq(Integer.class),eq(1))).thenReturn(List.of(5));
         doReturn(new TongKetBanHang(new BigDecimal("1000000"),new BigDecimal("200000"),new BigDecimal("800000.00"),"Ưu đãi",null))
@@ -69,7 +69,7 @@ class TienKhachThanhToanTaiQuayTests {
     @Test void formGuiDungTienVaDonChoKhongBatNhapTien() throws Exception {
         var service=mock(BanHangTaiQuayService.class);var session=new MockHttpSession();
         session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,nhanVien());
-        var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build();
+        var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build();
         mvc.perform(post("/pos/checkout").session(session).param("paidAmount","800000.00"))
                 .andExpect(redirectedUrl("/pos")).andExpect(flash().attributeExists("success"));
         verify(service).thanhToan(any(),argThat(y -> new BigDecimal("800000.00").equals(y.getTienKhachDaThanhToan())),any(),isNull());
@@ -80,7 +80,7 @@ class TienKhachThanhToanTaiQuayTests {
     @Test void soTienSaiDinhDangKhongDuocGuiVaoService() throws Exception {
         var service=mock(BanHangTaiQuayService.class);var session=new MockHttpSession();
         session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,nhanVien());
-        var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build();
+        var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build();
         for(String tien:List.of("","abc","-1","1e10","800000.001"))
             mvc.perform(post("/pos/checkout").session(session).param("paidAmount",tien))
                     .andExpect(redirectedUrl("/pos")).andExpect(flash().attributeExists("error"));

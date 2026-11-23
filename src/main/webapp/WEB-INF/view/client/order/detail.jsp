@@ -4,7 +4,7 @@
 <fmt:setLocale value="vi_VN"/>
 <!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Đơn hàng của tôi — VictorSport</title><link rel="icon" href="/logo/favicon-victorsport.svg">
-<link rel="stylesheet" href="/css/trang-chu.css?v=20261107-balanced"><link rel="stylesheet" href="/css/don-hang.css?v=20261109-recipient-button"><link rel="stylesheet" href="/css/in-hoa-don.css?v=20261114-balanced-a4"><link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><style>
+<link rel="stylesheet" href="/css/trang-chu.css?v=20261107-balanced"><link rel="stylesheet" href="/css/don-hang.css?v=20261109-recipient-button"><link rel="stylesheet" href="/css/in-hoa-don.css?v=20261119-online-clean"><link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><style>
 @media screen {
 .order-detail-page{padding-top:28px;padding-bottom:48px}.order-detail-page>.account-back{display:inline-flex;align-items:center;margin:0 0 18px;color:#64748b;font-size:14px;text-decoration:none}.order-detail-page>.account-back:hover{color:#e86620}
 .order-summary{background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:26px 30px;margin-bottom:22px;box-shadow:0 4px 20px #142d5005}.order-summary .don-hang-heading{margin:0;align-items:flex-start}.order-summary .eyebrow{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:1.4px;color:#7b8ca3}.order-summary h1{margin:0 0 10px}.order-summary .subtle{margin:0;font-size:14px}.order-summary .don-hang-status{margin-top:8px}
@@ -33,7 +33,7 @@
 <c:if test="${don.trang_thai_hien_tai >= 1 and don.trang_thai_hien_tai <= 3 and don.ghi_chu == 'Chuyển khoản QR - chờ kiểm tra thanh toán'}"><a class="store-button order-action-neutral" href="/thanh-toan/qr/${don.id}">Xem mã QR thanh toán</a></c:if>
 <c:if test="${don.trang_thai_hien_tai == 5}"><a class="store-button order-action-return" href="/tra-hang/don/${don.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a7 7 0 0 1 0 14" transform="translate(0 -2)"/></svg>Trả hàng / hoàn tiền</a></c:if>
 </div></c:if></section>
-<c:if test="${(don.trang_thai_hien_tai >= 1 and don.trang_thai_hien_tai <= 3) and not don.co_thanh_toan}"><section class="account-card don-hang-row don-hang-card"><p>Bạn có thể hủy đơn trước khi cửa hàng gửi hàng cho shipper.</p>
+<c:if test="${(don.trang_thai_hien_tai >= 1 and don.trang_thai_hien_tai <= 3) and (not don.co_thanh_toan or (don.qr_demo and not don.da_thanh_toan))}"><section class="account-card don-hang-row don-hang-card"><p><c:choose><c:when test="${don.qr_demo and not don.da_thanh_toan}">Thanh toán QR chưa được xác nhận. Bạn có thể hủy hóa đơn khi đơn chưa được gửi cho shipper.</c:when><c:otherwise>Bạn có thể hủy đơn trước khi cửa hàng gửi hàng cho shipper.</c:otherwise></c:choose></p>
 <form method="post" action="${khachVangLai ? '/don-vang-lai/' : '/don-hang/'}${don.id}/huy" data-vs-confirm="Bạn muốn hủy đơn hàng này? Sản phẩm đã chọn trong đơn sẽ được hoàn lại tồn kho." data-vs-title="Hủy đơn hàng" data-vs-button="Hủy đơn hàng" data-vs-tone="danger"><button class="store-button don-hang-cancel" type="submit">Hủy đơn</button></form></section></c:if>
 <c:if test="${don.trang_thai_hien_tai == 4}"><section class="account-card don-hang-row don-hang-card"><p>Đơn hàng đang vận chuyển. Hãy xác nhận sau khi bạn đã nhận được hàng.</p>
 <form method="post" action="${khachVangLai ? '/don-vang-lai/' : '/don-hang/'}${don.id}/da-nhan-hang" data-vs-confirm="Hãy kiểm tra đã nhận đủ hàng. Nếu thanh toán COD, chỉ xác nhận sau khi đã trả đủ tiền cho shipper; hệ thống sẽ đồng thời ghi nhận thanh toán." data-vs-title="Xác nhận đã nhận hàng" data-vs-button="Đã nhận hàng" data-vs-tone="normal"><button class="store-button" type="submit">${don.phuong_thuc == 'COD' ? 'Đã nhận hàng và trả tiền COD' : 'Đã nhận được hàng'}</button></form></section></c:if>
@@ -75,7 +75,7 @@
 <c:forEach items="${sanPham}" var="sp"><div class="don-hang-item don-hang-row"><div><strong><c:out value="${sp.ten_san_pham}"/></strong>
 <p class="subtle"><c:out value="${sp.ten_mau_sac}"/> · <c:out value="${sp.ten_gioi_tinh}"/> · <c:out value="${sp.ten_kich_thuoc}"/> · Số lượng: <c:out value="${sp.so_luong}"/></p>
 <p>Đơn giá: <fmt:formatNumber value="${sp.don_gia}" maxFractionDigits="0"/> đ</p></div><strong><fmt:formatNumber value="${sp.thanh_tien}" maxFractionDigits="0"/> đ</strong></div></c:forEach></section>
-<section class="account-card don-hang-card"><h2>Lịch sử đơn hàng</h2><ol class="don-hang-timeline">
+<section class="account-card don-hang-card invoice-no-print"><h2>Lịch sử đơn hàng</h2><ol class="don-hang-timeline">
 <c:forEach items="${lichSu}" var="buoc"><li><p><strong><fmt:formatDate value="${buoc.thoi_gian}" pattern="dd/MM/yyyy HH:mm"/></strong></p><p><c:out value="${buoc.ghi_chu}"/></p><c:if test="${not empty buoc.id_yeu_cau}"><a href="/tra-hang/${buoc.id_yeu_cau}" class="invoice-no-print">Xem yêu cầu <c:out value="${buoc.ma_yeu_cau}"/> →</a></c:if></li></c:forEach>
 </ol><c:if test="${empty lichSu}"><p class="subtle">Chưa có lịch sử đơn hàng.</p></c:if></section>
 </main><script src="/js/in-hoa-don.js?v=20261109-customer-dialog"></script></body></html>

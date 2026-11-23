@@ -169,6 +169,13 @@
         var f = form();if (!f || !f.contains(e.target)) return;
         if (e.target.name === 'giaoHang') { mode(f, true);return; }
         if (!shipping(f)) return;
+        if (e.target.id === 'posDiaChiDaLuu') {
+            var option=e.target.selectedOptions[0],tinh=field(f,'tinh'),xa=field(f,'xa');
+            field(f,'customerAddress').value=option.dataset.diaChi||'';
+            tinh.dataset.tenDaLuu=option.dataset.tinh||'';tinh.value='';
+            xa.dataset.tenDaLuu=option.dataset.xa||'';xa.replaceChildren(new Option('Chọn phường / xã',''));
+            invalidate(f);province(f);return;
+        }
         if (e.target.name === 'tinh') {
             var xa = field(f, 'xa');xa.replaceChildren(new Option('Chọn phường / xã', ''));xa.dataset.tenDaLuu = '';
             invalidate(f);if (e.target.value) province(f);return;
@@ -195,6 +202,84 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});else init();
 })();
 
+// QR tại quầy: hiển thị trong hộp thoại, tự cập nhật trạng thái và đếm ngược 2 phút.
+(function () {
+    'use strict';
+    var dialog=document.getElementById('posQrDialog'), data=document.getElementById('posQrData');
+    if(!dialog || !data)return;
+    var status=document.getElementById('posQrStatus'), clock=document.getElementById('posQrClock');
+    var countdown=document.getElementById('posQrCountdown'), picture=document.getElementById('posQrPicture');
+    var retry=document.getElementById('posQrRetry'), invoice=document.getElementById('posQrInvoice');
+    var close=document.getElementById('posQrClose'), reopen=document.getElementById('posQrReopen');
+    var remaining=Math.max(0,Number(data.dataset.conLai)||0), deadline=Date.now()+remaining*1000;
+    var polling=null,ticking=null,busy=false, invoiceCanceled=false, state=data.dataset.trangThai;
+    function show() { if(!dialog.open)dialog.showModal();if(reopen)reopen.hidden=true; }
+    function hide() { if(dialog.open)dialog.close();if(reopen)reopen.hidden=false; }
+    function render(next) {
+        var vuaThanhToan=next==='thanh_cong'&&state!=='thanh_cong';
+        state=next;data.dataset.trangThai=next;
+        var done=next==='thanh_cong', failed=next==='that_bai'||next==='da_huy';
+        if(status)status.textContent=done?'Thanh toán thành công. Hóa đơn đã được cập nhật.':failed?'Mã QR đã hết hạn hoặc thanh toán thất bại. Hãy tải mã mới để tiếp tục.':'Dùng điện thoại quét QR và xác nhận thanh toán.';
+        if(retry)retry.hidden=!(failed && !done);
+        if(invoice)invoice.hidden=!done;
+        if(countdown)countdown.hidden=done||failed;
+        if(picture)picture.hidden=failed;
+        if(done||failed) {clearTimeout(polling);clearTimeout(ticking);}
+        else if(!polling)polling=setTimeout(poll,1500);
+        if(vuaThanhToan){
+            if(dialog.open)hide();
+            window.setTimeout(function(){document.dispatchEvent(new CustomEvent('vs:pos-qr-payment-success'));},120);
+        }
+    }
+    function tick() {
+        if(state!=='cho_thanh_toan')return;
+        var seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+        if(clock)clock.textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+        if(countdown)countdown.classList.toggle('urgent',seconds<=10);
+        if(seconds<=0){data.dataset.hetHan='true';render('that_bai');return;}
+        ticking=setTimeout(tick,250);
+    }
+    async function poll() {
+        if(state!=='cho_thanh_toan')return;
+        try {
+            var response=await fetch('/pos/thanh-toan-qr/'+encodeURIComponent(data.dataset.id)+'/trang-thai',{cache:'no-store',credentials:'same-origin'});
+            if(!response.ok)throw new Error();
+            var result=await response.json();
+            if(result.daHuy){
+                invoiceCanceled=true;
+                render('da_huy');
+                if(retry)retry.hidden=true;
+                hide();
+                if(reopen)reopen.hidden=true;
+                return;
+            }
+            if(typeof result.conLai==='number')deadline=Date.now()+result.conLai*1000;
+            render(result.trangThai);
+        } catch(e) {if(status)status.textContent='Đang kết nối lại để kiểm tra thanh toán…';}
+        if(state==='cho_thanh_toan')polling=setTimeout(poll,2000);
+    }
+    if(retry)retry.addEventListener('click',async function(){
+        if(busy)return;busy=true;retry.disabled=true;if(status)status.textContent='Đang tạo mã QR mới…';
+        try {
+            var body=new URLSearchParams({csrf:data.dataset.csrf,maCu:data.dataset.ma});
+            var response=await fetch('/pos/thanh-toan-qr/'+encodeURIComponent(data.dataset.id)+'/tai-lai',{method:'POST',body:body,credentials:'same-origin',cache:'no-store'});
+            var result=await response.json();if(!response.ok)throw new Error(result.error||'Chưa tải lại được mã QR.');
+            data.dataset.ma=result.ma;data.dataset.conLai=result.conLai;data.dataset.hetHan='false';
+            picture.src=result.anh;picture.hidden=false;deadline=Date.now()+120000;
+            if(countdown)countdown.hidden=false;
+            polling=null;render('cho_thanh_toan');tick();polling=setTimeout(poll,1200);show();
+        } catch(e) {if(status)status.textContent=e.message||'Không kết nối được. Vui lòng thử lại.';}
+        finally {busy=false;retry.disabled=false;}
+    });
+    if(close)close.addEventListener('click',hide);
+    if(reopen)reopen.addEventListener('click',show);
+    dialog.addEventListener('cancel',function(e){e.preventDefault();hide();});
+    dialog.addEventListener('close',function(){if(reopen)reopen.hidden=invoiceCanceled;});
+    if(state==='thanh_cong'){render(state);show();}
+    else if(state==='that_bai'||state==='da_huy'){render(state);show();}
+    else {show();tick();polling=setTimeout(poll,1200);}
+})();
+
 // Thanh toán tại quầy: kiểm tra tiền, tiền thừa và hỏi in hóa đơn.
 (function () {
     'use strict';
@@ -204,9 +289,18 @@
         var parts = String(value || '').trim().match(/^([0-9]{1,16})(?:\.([0-9]{1,2}))?$/);
         return parts ? BigInt(parts[1]) * 100n + BigInt((parts[2] || '').padEnd(2, '0')) : null;
     }
+    function laQrTuDong(method) {
+        var option=method&&method.selectedOptions&&method.selectedOptions[0];if(!option)return false;
+        if(option.dataset.qrTuDong==='true')return true;
+        if(option.dataset.qrTuDong==='false')return false;
+        var provider=String(option.dataset.nhaCungCap||'').toLocaleUpperCase('vi-VN');
+        var name=String(option.textContent||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('vi-VN');
+        return provider==='QR_DEMO'||provider==='VIETQR'||name.includes('chuyen khoan ngan hang');
+    }
     function kiemTra(input) {
         var daThu = soTien(input.value), canThu = soTien(input.form.dataset.tongTien);
         var method = input.form.querySelector('[name="paymentMethodId"]');
+        if (laQrTuDong(method)) { input.setCustomValidity(''); return true; }
         var tienMat = !!(method && method.selectedOptions[0] && method.selectedOptions[0].dataset.tienMat === 'true');
         var dung = daThu !== null && canThu !== null && (tienMat ? daThu >= canThu : daThu === canThu);
         var row = document.getElementById('posDongTienThua'), change = document.getElementById('posTienThua');
@@ -228,7 +322,18 @@
     }
     function capNhat() {
         var input = document.getElementById('paidAmount');
-        if (input) kiemTra(input);
+        if (!input) return;
+        var method=input.form.querySelector('[name="paymentMethodId"]');
+        var qr=laQrTuDong(method);
+        var wrap=document.getElementById('posPaidField');
+        if(wrap){wrap.hidden=qr;wrap.style.display=qr?'none':'';}
+        input.required=!qr;
+        if(qr){input.setCustomValidity('');input.value='';}
+        else kiemTra(input);
+        var help=document.getElementById('paidAmountHelp');
+        if(help)help.textContent=qr?'Khách quét mã QR và xác nhận thanh toán trên điện thoại.':'Tiền mặt: nhập số tiền khách đưa để tính tiền thừa. Chuyển khoản: nhập đúng số tiền cần thu.';
+        var row=document.getElementById('posDongTienThua');if(row)row.hidden=qr||!method||!method.selectedOptions[0]||method.selectedOptions[0].dataset.tienMat!=='true';
+        var missing=document.getElementById('posTienConThieu');if(missing&&qr)missing.hidden=true;
     }
     document.addEventListener('click', function (event) {
         if (event.target.id !== 'posNhapDuTien') return;
@@ -248,6 +353,8 @@
         var form = event.target;
         if (!form.matches('form[action="/pos/checkout"]')) return;
         if (event.submitter && event.submitter.value === 'luu-don-cho') return;
+        var method=form.querySelector('[name="paymentMethodId"]');
+        if(laQrTuDong(method)) return;
         var input = form.querySelector('[name="paidAmount"]');
         if (!input || kiemTra(input)) return;
         event.preventDefault();event.stopImmediatePropagation();input.reportValidity();input.focus();
@@ -301,7 +408,7 @@
         event.preventDefault();inNhanhHoaDon(link);
     });
     function hoiInHoaDon() {
-        var link = document.querySelector('[data-in-hoa-don-vua-tao]');
+        var link = document.querySelector('[data-in-hoa-don-vua-tao]:not([hidden])');
         if (!link || !window.VictorThongBao || hoaDonDaHoi.has(link.href)) return;
         hoaDonDaHoi.add(link.href);
         window.VictorThongBao.xacNhan({
@@ -315,6 +422,7 @@
             inNhanhHoaDon(link);
         });
     }
+    document.addEventListener('vs:pos-qr-payment-success',hoiInHoaDon);
     function khoiTao() {capNhat();hoiInHoaDon();}
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', khoiTao, {once: true});
     else khoiTao();

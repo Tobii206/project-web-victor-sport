@@ -184,7 +184,7 @@ public class TraHangService {
         if(yc==null)throw new IllegalStateException("Chưa tạo được yêu cầu trả hàng.");
         for(var e:amounts.entrySet())jdbc.update("INSERT INTO chi_tiet_tra_hang(id_yeu_cau,id_hoa_don_chi_tiet,so_luong,so_tien_hoan) VALUES(?,?,?,?)",yc,e.getKey(),chon.get(e.getKey()),e.getValue());
         for(var a:anh)jdbc.update("INSERT INTO anh_minh_chung_tra_hang(id_yeu_cau,du_lieu) VALUES(?,?)",yc,a);
-        lichSu(yc,"CHO_XAC_NHAN","Đã gửi yêu cầu trả hàng và hoàn tiền.",q);bao(id);return yc;
+        lichSu(yc,"CHO_XAC_NHAN","Đã gửi yêu cầu trả hàng và hoàn tiền.",q);ghiNhanThongBao(yc,"CHO_XAC_NHAN",q);bao(id);return yc;
     }
     private int idDon(int yc){var ds=jdbc.queryForList("SELECT id_hoa_don FROM yeu_cau_tra_hang WHERE id=?",yc);if(ds.isEmpty())throw new IllegalArgumentException("Không tìm thấy yêu cầu.");return n(ds.get(0).get("id_hoa_don"));}
     public int idHoaDon(int yc){return idDon(yc);}
@@ -205,7 +205,7 @@ public class TraHangService {
     private Map<String,Object> khoa(int yc,Quyen q){don(idDon(yc),q,true);return new HashMap<>(jdbc.queryForMap("SELECT * FROM yeu_cau_tra_hang WITH (UPDLOCK,HOLDLOCK) WHERE id=?",yc));}
     private void chuyen(int yc,String tu,String den,String note,Quyen q){
         if(jdbc.update("UPDATE yeu_cau_tra_hang SET trang_thai=?,ngay_cap_nhat=SYSDATETIME() WHERE id=? AND trang_thai=?",den,yc,tu)!=1)throw new IllegalArgumentException("Trạng thái đã thay đổi. Vui lòng tải lại trang.");
-        lichSu(yc,den,note,q);bao(idDon(yc));
+        lichSu(yc,den,note,q);ghiNhanThongBao(yc,den,q);bao(idDon(yc));
     }
     @Transactional public void khachXuLy(int yc,Quyen q,String thaoTac,String hang,String ma){
         var y=khoa(yc,q);String tt=y.get("trang_thai").toString();
@@ -291,9 +291,17 @@ public class TraHangService {
         jdbc.update("INSERT INTO giao_dich_hoan_tien(id_yeu_cau,id_hoa_don,so_tien,phuong_thuc,ma_giao_dich,id_nhan_vien) VALUES(?,?,?,?,?,?)",yc,id,amount,y.get("phuong_thuc_hoan"),ma,q.nhanVien());
         if(jdbc.update("UPDATE hoa_don SET tong_tien_da_hoan=tong_tien_da_hoan+CAST(? AS DECIMAL(18,2)),ngay_cap_nhat=SYSDATETIME() WHERE id=? AND tong_tien_da_hoan<=?",amount,id,nganSach(hd).subtract(amount))!=1)throw new IllegalArgumentException("Tiền hoàn đã thay đổi. Vui lòng kiểm tra lại.");
         jdbc.update("UPDATE yeu_cau_tra_hang SET ngay_hoan_tien=SYSDATETIME() WHERE id=?",yc);
-        jdbc.update("INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,nguoi_cap_nhat,nguoi_thuc_hien,loai_nguoi_thuc_hien) VALUES(?,5,?,?,?,'nhan_vien')",id,"Hoàn tiền theo yêu cầu TH"+yc+": "+amount+" đ.",q.nhanVien(),q.nhanVien());
     }
     private void lichSu(int yc,String tt,String note,Quyen q){jdbc.update("INSERT INTO lich_su_tra_hang(id_yeu_cau,trang_thai,noi_dung,id_khach,id_nhan_vien) VALUES(?,?,?,?,?)",yc,tt,note,q.khach(),q.nhanVien());}
+    private void ghiNhanThongBao(int yc,String tt,Quyen q){
+        var d=jdbc.queryForMap("SELECT hd.id,hd.trang_thai_hien_tai FROM yeu_cau_tra_hang y JOIN hoa_don hd ON hd.id=y.id_hoa_don WHERE y.id=?",yc);
+        int trangThai=n(d.get("trang_thai_hien_tai"));if(trangThai<1||trangThai>6)return;
+        String ma="TH"+String.format(Locale.ROOT,"%06d",yc);
+        String ghiChu="Trả hàng "+ma+" · "+TRANG_THAI.getOrDefault(tt,"Cập nhật yêu cầu trả hàng");
+        Integer tacNhan=q.nhanVien()!=null?q.nhanVien():q.khach();String loai=q.nhanVien()!=null?"nhan_vien":"khach_hang";
+        jdbc.update("INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,nguoi_cap_nhat,nguoi_thuc_hien,loai_nguoi_thuc_hien) VALUES(?,?,?,?,?,?)",
+            n(d.get("id")),trangThai,ghiChu,q.nhanVien(),tacNhan,loai);
+    }
     private void bao(int id){if(chuong!=null){chuong.donThayDoi(id);chuong.duLieuThayDoi("tra-hang,hoa-don,ton-kho,thong-ke");}}
     public Map<String,Object> danhSach(Quyen q,String tuKhoa,String tt,int trang){
         admin(q);tuKhoa=chuoi(tuKhoa,0,100,"Từ khóa");if(!tt.isEmpty()&&!TRANG_THAI.containsKey(tt))throw new IllegalArgumentException("Trạng thái lọc không hợp lệ.");

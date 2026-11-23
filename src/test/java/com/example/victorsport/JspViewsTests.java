@@ -78,10 +78,12 @@ class JspViewsTests {
                     var hd=new java.util.HashMap<String,Object>();hd.put("id",112);hd.put("loai_don",1);hd.put("ma_hoa_don","HD00112");hd.put("ten_khach_hang","Khách kiểm tra");hd.put("so_dien_thoai_khach_hang","0900000000");hd.put("dia_chi_khach_hang","Cầu Giấy, Hà Nội");hd.put("trang_thai_hien_tai",5);hd.put("ten_trang_thai","Đã nhận hàng");hd.put("ngay_tao",java.sql.Timestamp.valueOf("2026-11-14 14:24:00"));hd.put("vanDonGhn",java.util.Map.of("ma_van_don","LYU76G"));hd.put("da_thanh_toan",true);hd.put("qr_demo",true);hd.put("phuong_thuc","QR");hd.put("tong_tien",2190000);hd.put("tong_tien_giam",0);hd.put("phi_van_chuyen",2900);hd.put("tong_tien_sau_giam",2192900);request.setAttribute("don",hd);
                 }
                 if("invoice-list".equals(mau)) {
+                    request.setAttribute("phuongThuc","qr");request.setAttribute("tienTu",java.math.BigDecimal.ZERO);
+                    request.setAttribute("tienDen",new java.math.BigDecimal("4000000"));request.setAttribute("hoanTien","hoan-mot-phan");
                     request.setAttribute("currentUser",new com.example.victorsport.Dto.NguoiDungDangNhap(2,"admin@local","Quản trị viên","Quản trị viên"));
                     var rows=new java.util.ArrayList<java.util.Map<String,Object>>();
                     for(int i=0;i<4;i++){var hd=new java.util.HashMap<String,Object>();hd.put("id",112-i);hd.put("ma_hoa_don","HD00"+(112-i));hd.put("ten_khach_hang","Long Nguyễn Thành");hd.put("so_dien_thoai_khach_hang","0900000000");hd.put("ngay_tao",java.sql.Timestamp.valueOf("2026-11-14 14:24:00"));hd.put("tong_tien_sau_giam",2192900);hd.put("tong_tien_da_hoan",i==0?2160000:0);hd.put("trang_thai_hien_tai",i==1?1:i==2?3:5);hd.put("ten_trang_thai",i==1?"Chờ xác nhận":i==2?"Đang chuẩn bị hàng":"Đã nhận hàng");hd.put("loai_don",1);hd.put("da_thanh_toan",true);hd.put("qr_demo",true);rows.add(hd);}
-                    request.setAttribute("danhSachHoaDon",rows);request.setAttribute("tuDong",1);request.setAttribute("denDong",4);request.setAttribute("tongHoaDon",4);request.setAttribute("trang",1);request.setAttribute("soTrang",1);request.setAttribute("trangBatDau",1);request.setAttribute("trangKetThuc",1);
+                    request.setAttribute("danhSachHoaDon",rows);request.setAttribute("tuDong",1);request.setAttribute("denDong",4);request.setAttribute("tongHoaDon",4);request.setAttribute("trang",1);request.setAttribute("soTrang",2);request.setAttribute("trangBatDau",1);request.setAttribute("trangKetThuc",2);
                 }
                 if("uu-dai-read".equals(mau)) {
                     request.setAttribute("chiXem",true);request.setAttribute("idUuDai",1);request.setAttribute("loai","0");
@@ -140,6 +142,9 @@ class JspViewsTests {
                     +"/kiem-tra-jsp?page=/WEB-INF/view/admin/order/show.jsp&duLieuMau=invoice-list")).GET().build(),HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
             assertTrue(listInvoice.statusCode()==200,listInvoice.body());
             assertTrue(listInvoice.body().contains("14/11/2026")&&listInvoice.body().contains("2.192.900"),listInvoice.body());
+            assertTrue(listInvoice.body().contains("class=\"invoice-advanced\" open"));
+            for(String param:java.util.List.of("phuongThuc=qr","tienTu=0","tienDen=4000000","hoanTien=hoan-mot-phan","trang=2"))
+                assertTrue(listInvoice.body().contains(param),param);
             Files.createDirectories(Path.of("target/invoice-list-preview"));Files.writeString(Path.of("target/invoice-list-preview/index.html"),listInvoice.body());
             Files.createDirectories(Path.of("target/return-preview"));
             for(String state:java.util.List.of("form","client","admin","list")) {

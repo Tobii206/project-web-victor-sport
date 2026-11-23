@@ -111,7 +111,7 @@ class FormValidationTests {
 
     @Test void themKhachTaiQuaySaiEmailKhongDuocGhi() throws Exception {
         var service = mock(BanHangTaiQuayService.class);
-        var mvc = MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build();
         mvc.perform(post("/pos/khach-hang/them").session(admin())
                 .param("tenKhachHangMoi", "Khách").param("emailMoi", "kh@yahoo.com"))
                 .andExpect(redirectedUrl("/pos")).andExpect(flash().attributeExists("loiThemKhachHang"));
@@ -135,7 +135,7 @@ class FormValidationTests {
 
     @Test void ghiChuDonChoQuaDaiKhongDuocGhi() throws Exception {
         var service = mock(BanHangTaiQuayService.class);
-        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build()
+        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build()
                 .perform(post("/pos/checkout").session(admin()).param("hanhDong", "luu-don-cho")
                         .param("note", "a".repeat(256)))
                 .andExpect(redirectedUrl("/pos"))

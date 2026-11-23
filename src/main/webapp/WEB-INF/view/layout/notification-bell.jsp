@@ -13,4 +13,4 @@
         <p class="vs-bell-footer">20 thông báo gần nhất · Tự cập nhật</p>
     </section>
 </div>
-<script src="/js/chuong-thong-bao.js?v=3" defer></script>
+<script src="/js/chuong-thong-bao.js?v=4" defer></script>

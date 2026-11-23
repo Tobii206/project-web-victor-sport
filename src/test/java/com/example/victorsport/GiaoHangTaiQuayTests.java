@@ -22,7 +22,7 @@ class GiaoHangTaiQuayTests {
     private GioHangTaiQuay gio(){var g=new GioHangTaiQuay();g.themHoacCapNhat(new SanPhamTrongGio(1,"SP1","Giày","Đen","40",1,5,new BigDecimal("1000000")));return g;}
     private BaoGiaGhn quote(Instant expiry){return new BaoGiaGhn(Map.of(1,1),"Người nhận","0912345678","12 Đường A, Phường B, Hà Nội","QR",tienHang,phi,1,2,"Hà Nội","Phường B",1000,30,20,15,expiry);}
     private BanHangTaiQuayService service(JdbcTemplate jdbc,GiaoHangGhnService ghn) {
-        var s=spy(new BanHangTaiQuayService(jdbc));ReflectionTestUtils.setField(s,"giaoHangGhn",ghn);
+        var s=spy(new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class)));ReflectionTestUtils.setField(s,"giaoHangGhn",ghn);
         doReturn(new TongKetBanHang(new BigDecimal("1000000"),new BigDecimal("200000"),tienHang,"Ưu đãi",null)).when(s).tinhTongKet(any(),nullable(Integer.class));
         when(jdbc.queryForList(contains("WITH (UPDLOCK, HOLDLOCK)"),eq(10),eq(2))).thenReturn(List.of(Map.of("id",10)));
         when(jdbc.queryForList(contains("FROM chi_tiet_san_pham"),eq(Integer.class),eq(1))).thenReturn(List.of(5));
@@ -89,7 +89,7 @@ class GiaoHangTaiQuayTests {
         s.setAttribute("csrfGiaoHangTaiQuay","token");s.setAttribute("gioHangTaiQuay",gio());return s;
     }
     @Test void apiBaoGiaCanDangNhapVaCsrfVaKhongNhanPhiTuTrinhDuyet() throws Exception {
-        var service=mock(BanHangTaiQuayService.class);var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build();
+        var service=mock(BanHangTaiQuayService.class);var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build();
         mvc.perform(post("/pos/giao-hang/bao-gia")).andExpect(status().isUnauthorized());
         mvc.perform(post("/pos/giao-hang/bao-gia").session(session())).andExpect(status().isForbidden());
         var q=quote(Instant.now().plusSeconds(300));when(service.baoGiaGiaoHang(any(),isNull(),any())).thenReturn(q);
@@ -100,7 +100,7 @@ class GiaoHangTaiQuayTests {
         assertSame(q,session.getAttribute("baoGiaGhnTaiQuay"));
     }
     @Test void checkoutKhongBaoGiaVaDiaChiKhacBiChanConDungThiDungPhiServer() throws Exception {
-        var service=mock(BanHangTaiQuayService.class);var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build();
+        var service=mock(BanHangTaiQuayService.class);var mvc=MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build();
         var session=session();var q=quote(Instant.now().plusSeconds(300));
         var request=post("/pos/checkout").session(session).param("csrfPos","token").param("giaoHang","true").param("maBaoGia","quote")
                 .param("paidAmount","830000").param("customerName",q.ten()).param("customerPhone",q.sdt()).param("customerAddress","12 Đường A").param("paymentMethodId","1").param("tinh","1").param("xa","2");

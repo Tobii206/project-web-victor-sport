@@ -19,7 +19,7 @@ class KhachHangTaiQuayTests {
     @Test
     void tenRongKhongDuocLuu() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        BanHangTaiQuayService service = new BanHangTaiQuayService(jdbc);
+        BanHangTaiQuayService service = new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class));
         assertThrows(IllegalArgumentException.class, () -> service.themKhachHangMoi("  ", "", "", 2));
         verifyNoInteractions(jdbc);
     }
@@ -27,7 +27,7 @@ class KhachHangTaiQuayTests {
     @Test
     void soDienThoaiVaEmailSaiKhongDuocLuu() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        BanHangTaiQuayService service = new BanHangTaiQuayService(jdbc);
+        BanHangTaiQuayService service = new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class));
         assertThrows(IllegalArgumentException.class, () -> service.themKhachHangMoi("An", "abc", "", 2));
         assertThrows(IllegalArgumentException.class, () -> service.themKhachHangMoi("An", "", "email-sai", 2));
         verifyNoInteractions(jdbc);
@@ -36,7 +36,7 @@ class KhachHangTaiQuayTests {
     @Test
     void choPhepBoTrongLienHeVaTuTaoTaiKhoan() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        BanHangTaiQuayService service = new BanHangTaiQuayService(jdbc);
+        BanHangTaiQuayService service = new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class));
         when(jdbc.queryForObject(contains("INSERT INTO khach_hang"), eq(Integer.class),
                 eq("Nguyễn An"), anyString(), anyString(), eq(""), eq(""), eq(2))).thenReturn(99);
 
@@ -52,7 +52,7 @@ class KhachHangTaiQuayTests {
     @Test
     void themThanhCongTuChonKhachChoDonHienTai() {
         BanHangTaiQuayService service = mock(BanHangTaiQuayService.class);
-        BanHangTaiQuayController controller = new BanHangTaiQuayController(service);
+        BanHangTaiQuayController controller = new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,
                 new NguoiDungDangNhap(2, "nv@example.com", "Nhân viên", "Bán hàng"));
@@ -69,7 +69,7 @@ class KhachHangTaiQuayTests {
     @Test
     void chonKhachVangLaiBoLuaChonKhachCu() {
         BanHangTaiQuayService service = mock(BanHangTaiQuayService.class);
-        BanHangTaiQuayController controller = new BanHangTaiQuayController(service);
+        BanHangTaiQuayController controller = new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,
                 new NguoiDungDangNhap(2, "nv@example.com", "Nhân viên", "Bán hàng"));

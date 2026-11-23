@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/css/trang-chu.css?v=20261107-balanced">
     <link rel="stylesheet" href="/css/thanh-toan-online.css?v=20261107-balanced">
     <link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable">
+    <link rel="stylesheet" href="/css/chon-phieu-giam-gia.css?v=20261119-2">
 </head>
 <body>
 <%@ include file="/WEB-INF/view/client/layout/header.jsp" %>
@@ -90,8 +91,8 @@
                 <label for="phieuGiamGiaOnline">Phiếu giảm giá</label>
                 <select id="phieuGiamGiaOnline" name="idPhieuGiamGia" form="formThanhToanOnline" data-tu-chon="${phieuTuChon}" data-tong-goc="${tongGoc}" data-giam-dot="${giamTheoDot}" data-phi-goc="${phiGiaoHangGoc}" data-cho-phi="${dungGhn and empty baoGiaGhn}">
                     <option value="">Không dùng phiếu giảm giá</option>
-                    <optgroup label="Phiếu giảm tiền hàng"><c:forEach items="${phieuKhaDung}" var="phieu"><c:if test="${not phieu.freeship}"><option value="${phieu.id}" data-giam="${phieu.tien_giam}" data-freeship="${phieu.freeship}" data-noi-thanh="${phieu.noi_thanh}" data-giam-phi="${phieu.giam_phi_van_chuyen}" ${idPhieuDaChon == phieu.id ? 'selected' : ''}><c:out value="${phieu.ma_phieu_giam_gia}"/> — <c:out value="${phieu.ten_phieu_giam_gia}"/> <c:choose><c:when test="${dungGhn and empty baoGiaGhn and phieu.freeship}">(tính sau khi có phí GHN)</c:when><c:otherwise>(giảm <fmt:formatNumber value="${phieu.freeship ? phieu.giam_phi_van_chuyen : phieu.tien_giam}"/> đ)</c:otherwise></c:choose></option></c:if></c:forEach></optgroup>
-                <optgroup label="Phiếu giảm giá vận chuyển"><c:forEach items="${phieuKhaDung}" var="phieu"><c:if test="${phieu.freeship}"><option value="${phieu.id}" data-giam="${phieu.tien_giam}" data-freeship="${phieu.freeship}" data-noi-thanh="${phieu.noi_thanh}" data-giam-phi="${phieu.giam_phi_van_chuyen}" ${idPhieuDaChon == phieu.id ? 'selected' : ''}><c:out value="${phieu.ma_phieu_giam_gia}"/> — <c:out value="${phieu.ten_phieu_giam_gia}"/> <c:choose><c:when test="${dungGhn and empty baoGiaGhn and phieu.freeship}">(tính sau khi có phí GHN)</c:when><c:otherwise>(giảm <fmt:formatNumber value="${phieu.freeship ? phieu.giam_phi_van_chuyen : phieu.tien_giam}"/> đ)</c:otherwise></c:choose></option></c:if></c:forEach></optgroup>
+                    <optgroup label="Phiếu giảm tiền hàng"><c:forEach items="${phieuKhaDung}" var="phieu"><c:if test="${not phieu.freeship}"><option value="${phieu.id}" data-code="<c:out value='${phieu.ma_phieu_giam_gia}'/>" data-title="<c:out value='${phieu.ten_phieu_giam_gia}'/>" data-giam="${phieu.tien_giam}" data-freeship="${phieu.freeship}" data-noi-thanh="${phieu.noi_thanh}" data-giam-phi="${phieu.giam_phi_van_chuyen}" ${idPhieuDaChon == phieu.id ? 'selected' : ''}><c:out value="${phieu.ma_phieu_giam_gia}"/> — <c:out value="${phieu.ten_phieu_giam_gia}"/> (giảm <fmt:formatNumber value="${phieu.tien_giam}"/> đ)</option></c:if></c:forEach></optgroup>
+                <optgroup label="Phiếu giảm giá vận chuyển"><c:forEach items="${phieuKhaDung}" var="phieu"><c:if test="${phieu.freeship}"><option value="${phieu.id}" data-code="<c:out value='${phieu.ma_phieu_giam_gia}'/>" data-title="<c:out value='${phieu.ten_phieu_giam_gia}'/>" data-giam="${phieu.tien_giam}" data-freeship="${phieu.freeship}" data-noi-thanh="${phieu.noi_thanh}" data-giam-phi="${phieu.giam_phi_van_chuyen}" ${idPhieuDaChon == phieu.id ? 'selected' : ''}><c:out value="${phieu.ma_phieu_giam_gia}"/> — <c:out value="${phieu.ten_phieu_giam_gia}"/> <c:choose><c:when test="${dungGhn and empty baoGiaGhn}">(tính sau khi có phí GHN)</c:when><c:otherwise>(giảm phí tối đa <fmt:formatNumber value="${phieu.giam_phi_van_chuyen}"/> đ)</c:otherwise></c:choose></option></c:if></c:forEach></optgroup>
                 </select>
                 <c:if test="${empty phieuKhaDung}"><p>Chưa có phiếu phù hợp với đơn hàng này.</p></c:if>
                 <c:if test="${not empty loiPhieu}"><p role="alert"><c:out value="${loiPhieu}"/></p></c:if>
@@ -157,6 +158,7 @@
 <script src="/js/ghn-thanh-toan.js?v=20261102-auto-voucher-2"></script>
 <script src="/js/phieu-giam-gia-online.js?v=20261102-shipping-label"></script>
 <script src="/js/victor-modern.js?v=20261023-slider-2"></script>
+<script src="/js/chon-phieu-giam-gia.js?v=20261119-2"></script>
 <%@ include file="/WEB-INF/view/client/layout/payment-confirm.jsp" %>
 </body>
 </html>

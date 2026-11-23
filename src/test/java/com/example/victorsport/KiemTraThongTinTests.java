@@ -24,7 +24,7 @@ class KiemTraThongTinTests {
         assertDoesNotThrow(()->KiemTraThongTin.kiemTraMatKhau("123456"));
     }
     @Test void thongTinSaiKhongDuocGhiDatabase() {
-        var jdbc=mock(JdbcTemplate.class);var nv=new QuanLyNhanVienService(jdbc);var kh=new QuanLyKhachHangService(jdbc);var pos=new BanHangTaiQuayService(jdbc);
+        var jdbc=mock(JdbcTemplate.class);var nv=new QuanLyNhanVienService(jdbc);var kh=new QuanLyKhachHangService(jdbc);var pos=new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class));
         Map<String,String> nhanVien=new HashMap<>(Map.of("ten_nhan_vien","Nhân viên","email","nv@gmail.com","mat_khau","123456","id_quyen_han","2","trang_thai","1"));
         Map<String,String> khachHang=new HashMap<>(Map.of("ten_khach_hang","Khách","ten_tai_khoan","khach01","email","kh@gmail.com","mat_khau","123456","trang_thai","1"));
         for(String sdt:new String[]{"032532760","03253276021","1325327602","0abcdefghi"}) {

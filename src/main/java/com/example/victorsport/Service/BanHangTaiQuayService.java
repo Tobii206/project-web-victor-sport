@@ -19,6 +19,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.NumberFormat;
+import java.util.Locale;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.List;
@@ -30,11 +32,19 @@ import java.util.Objects;
 public class BanHangTaiQuayService {
     static final String DIA_CHI_CUA_HANG = "Cửa hàng Victor Sport, Hà Nội";
     private final JdbcTemplate jdbcTemplate;
+
+    public static String dinhDangTien(BigDecimal giaTri) {
+        NumberFormat format=NumberFormat.getNumberInstance(Locale.forLanguageTag("vi-VN"));
+        format.setGroupingUsed(true);format.setMinimumFractionDigits(0);format.setMaximumFractionDigits(2);
+        return format.format(giaTri);
+    }
+    private final QrDemoService qrDemoService;
     @org.springframework.beans.factory.annotation.Autowired
     private GiaoHangGhnService giaoHangGhn;
 
-    public BanHangTaiQuayService(JdbcTemplate jdbcTemplate) {
+    public BanHangTaiQuayService(JdbcTemplate jdbcTemplate, QrDemoService qrDemoService) {
         this.jdbcTemplate = jdbcTemplate;
+        this.qrDemoService = qrDemoService;
     }
 
     public Map<Integer,Integer> gioVanChuyen(GioHangTaiQuay gio) {
@@ -164,10 +174,19 @@ public class BanHangTaiQuayService {
     }
 
     public List<LuaChonPhuongThucThanhToan> layPhuongThucThanhToan() {
+        if(qrDemoService.dangBat()) qrDemoService.damBaoPhuongThucThanhToan();
         String cauLenhSql = """
-                SELECT id, ten_phuong_thuc_thanh_toan, nha_cung_cap
-                FROM phuong_thuc_thanh_toan
+                SELECT id,
+                       CASE WHEN nha_cung_cap IN (N'VietQR',N'QR_DEMO') OR ten_phuong_thuc_thanh_toan LIKE N'%Chuyển khoản ngân hàng%'
+                            THEN N'Chuyển khoản ngân hàng'
+                            ELSE ten_phuong_thuc_thanh_toan END AS ten_phuong_thuc_thanh_toan,
+                       CASE WHEN nha_cung_cap IN (N'VietQR',N'QR_DEMO') OR ten_phuong_thuc_thanh_toan LIKE N'%Chuyển khoản ngân hàng%'
+                            THEN N'VietQR' ELSE nha_cung_cap END AS nha_cung_cap
+                FROM phuong_thuc_thanh_toan p
                 WHERE ISNULL(xoa_mem, 0) = 0 AND ISNULL(trang_thai, 1) = 1
+                  AND (nha_cung_cap<>N'QR_DEMO' OR NOT EXISTS (
+                      SELECT 1 FROM phuong_thuc_thanh_toan bank
+                      WHERE bank.nha_cung_cap=N'VietQR' AND ISNULL(bank.xoa_mem,0)=0 AND ISNULL(bank.trang_thai,1)=1))
                 ORDER BY id
                 """;
         return jdbcTemplate.query(cauLenhSql, (ketQua, soDong) -> new LuaChonPhuongThucThanhToan(
@@ -201,6 +220,19 @@ public class BanHangTaiQuayService {
                 ORDER BY ISNULL(dc.mac_dinh,0) DESC,dc.id DESC
                 """,khachHang);
         return ds.isEmpty()?Map.of():ds.get(0);
+    }
+
+    public List<Map<String,Object>> layDiaChiGiaoHangDaLuu(int khachHang) {
+        return jdbcTemplate.queryForList("""
+                SELECT dc.id,dc.ten_dia_chi,dc.thanh_pho,dc.phuong,dc.dia_chi_cu_the,
+                    CONCAT_WS(N', ',NULLIF(dc.dia_chi_cu_the,N''),NULLIF(dc.phuong,N''),
+                        NULLIF(dc.quan,N''),NULLIF(dc.thanh_pho,N'')) AS dia_chi_day_du,
+                    ISNULL(dc.mac_dinh,0) AS mac_dinh
+                FROM dia_chi_khach_hang dc JOIN khach_hang kh ON kh.id=dc.id_khach_hang
+                WHERE dc.id_khach_hang=? AND ISNULL(dc.xoa_mem,0)=0
+                    AND ISNULL(kh.xoa_mem,0)=0 AND ISNULL(kh.trang_thai,1)=1
+                ORDER BY ISNULL(dc.mac_dinh,0) DESC,dc.id DESC
+                """,khachHang);
     }
 
     @Transactional
@@ -396,11 +428,15 @@ public class BanHangTaiQuayService {
             if(giao.phi()==null || giao.phi().signum()<0) throw new IllegalArgumentException("Phí giao hàng không hợp lệ.");
         }
         BigDecimal canThu=tongKet.getTongThanhToan().add(giao==null?BigDecimal.ZERO:giao.phi());
+        Integer idPhuongThucThanhToan = yeuCau.getIdPhuongThucThanhToan() == null ? 1 : yeuCau.getIdPhuongThucThanhToan();
+        boolean qr=qrDemoService.laPhuongThucQr(idPhuongThucThanhToan);
+        if(qr) qrDemoService.kiemTraCheDo();
         BigDecimal tienDaThu=yeuCau.getTienKhachDaThanhToan();
-        if(tienDaThu==null || tienDaThu.signum()<0 || tienDaThu.stripTrailingZeros().scale()>2
+        if(!qr && (tienDaThu==null || tienDaThu.signum()<0 || tienDaThu.stripTrailingZeros().scale()>2
                 || tienDaThu.precision()-tienDaThu.scale()>16
-                || tienDaThu.compareTo(canThu)<0)
+                || tienDaThu.compareTo(canThu)<0))
             throw new IllegalArgumentException("Tiền khách đưa phải hợp lệ và không được nhỏ hơn tổng tiền cần thu.");
+        if(qr)tienDaThu=canThu;
         BigDecimal tienThua=tienDaThu.subtract(canThu);
         if(tienThua.signum()>0 && jdbcTemplate.queryForList("""
                 SELECT id FROM phuong_thuc_thanh_toan WHERE id=? AND nha_cung_cap=N'POS'
@@ -411,16 +447,16 @@ public class BanHangTaiQuayService {
         if(idKhachHang!=null && giao!=null) layKhachHang(idKhachHang);
         ThongTinKhachHang thongTinKhachHang = giao==null?layThongTinKhachHang(idKhachHang, yeuCau):
                 new ThongTinKhachHang(giao.ten(),giao.sdt(),layGiaTriMacDinh(yeuCau.getEmail(),""),giao.diaChi());
-        Integer idPhuongThucThanhToan = yeuCau.getIdPhuongThucThanhToan() == null ? 1 : yeuCau.getIdPhuongThucThanhToan();
+        final int trangThaiTao=qr?1:(giao==null?5:2);
 
         Integer idHoaDon;
         if (idDonCho != null) {
             idHoaDon = idDonCho;
             capNhatThongTinDonCho(idHoaDon, yeuCau, tongKet);
             jdbcTemplate.update("""
-                    UPDATE hoa_don SET trang_thai_hien_tai = 5, ngay_thanh_toan = SYSDATETIME()
+                    UPDATE hoa_don SET trang_thai_hien_tai = ?, ngay_thanh_toan = CASE WHEN ?=1 THEN NULL ELSE SYSDATETIME() END
                     WHERE id = ?
-                    """, idHoaDon);
+                    """, trangThaiTao,qr?1:0,idHoaDon);
             jdbcTemplate.update("DELETE FROM hoa_don_chi_tiet WHERE id_hoa_don = ?", idHoaDon);
         } else {
             KeyHolder khoaTuTang = new GeneratedKeyHolder();
@@ -431,7 +467,7 @@ public class BanHangTaiQuayService {
                             tong_tien, tong_tien_sau_giam, ten_khach_hang, dia_chi_khach_hang,
                             so_dien_thoai_khach_hang, email_khach_hang, trang_thai_hien_tai,
                             ngay_thanh_toan, ghi_chu, nguoi_tao
-                        ) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, 5, SYSDATETIME(), ?, ?)
+                        ) VALUES (?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ?=1 THEN NULL ELSE SYSDATETIME() END, ?, ?)
                         """, Statement.RETURN_GENERATED_KEYS);
                 ganSoNguyenCoTheNull(cauLenh, 1, idKhachHang);
                 cauLenh.setInt(2, nhanVien.getId());
@@ -442,8 +478,10 @@ public class BanHangTaiQuayService {
                 cauLenh.setString(7, thongTinKhachHang.getDiaChi());
                 cauLenh.setString(8, thongTinKhachHang.getSoDienThoai());
                 cauLenh.setString(9, thongTinKhachHang.getEmail());
-                cauLenh.setString(10, yeuCau.getGhiChu());
-                cauLenh.setInt(11, nhanVien.getId());
+                cauLenh.setInt(10,trangThaiTao);
+                cauLenh.setInt(11,qr?1:0);
+                cauLenh.setString(12,qr?"Chờ thanh toán QR":yeuCau.getGhiChu());
+                cauLenh.setInt(13, nhanVien.getId());
                 return cauLenh;
             }, khoaTuTang);
 
@@ -454,9 +492,9 @@ public class BanHangTaiQuayService {
             jdbcTemplate.update("""
                     UPDATE hoa_don SET loai_don=2,phi_van_chuyen=?,tong_tien_sau_giam=?,
                         ten_khach_hang=?,so_dien_thoai_khach_hang=?,dia_chi_khach_hang=?,
-                        trang_thai_hien_tai=2,ngay_thanh_toan=SYSDATETIME(),
+                        trang_thai_hien_tai=?,ngay_thanh_toan=CASE WHEN ?=1 THEN NULL ELSE SYSDATETIME() END,
                         ngay_cap_nhat=SYSDATETIME() WHERE id=?
-                    """,giao.phi(),canThu,giao.ten(),giao.sdt(),giao.diaChi(),idHoaDon);
+                    """,giao.phi(),canThu,giao.ten(),giao.sdt(),giao.diaChi(),qr?1:2,qr?1:0,idHoaDon);
             jdbcTemplate.update("DELETE FROM van_don_ghn WHERE id_hoa_don=? AND ma_van_don IS NULL",idHoaDon);
             giaoHangGhn.luu(idHoaDon,giao);
         } else if(idDonCho!=null) {
@@ -475,21 +513,23 @@ public class BanHangTaiQuayService {
                     """, sanPham.getSoLuongMua(), nhanVien.getId(), sanPham.getIdChiTietSanPham());
         }
 
-        jdbcTemplate.update("""
+        if(qr) {
+            qrDemoService.taoGiaoDich(idHoaDon,canThu);
+        } else jdbcTemplate.update("""
                 INSERT INTO giao_dich_thanh_toan (
                     id_hoa_don, id_phuong_thuc_thanh_toan, so_tien, trang_thai,
                     ma_yeu_cau, ma_tham_chieu, thoi_gian_tao, nguoi_cap_nhat, ghi_chu
                 ) VALUES (?, ?, ?, N'thanh_cong', ?, ?, SYSDATETIME(), ?, ?)
                 """, idHoaDon, idPhuongThucThanhToan, canThu,
                 "POS-" + idHoaDon, "HD" + idHoaDon, nhanVien.getId(), tienThua.signum()>0?
-                        "Thanh toán tại quầy. Tiền khách đưa: "+tienDaThu.toPlainString()+" đ. Tiền thừa trả khách: "+tienThua.toPlainString()+" đ.":"Thanh toán tại quầy");
+                        "Thanh toán tại quầy. Tiền khách đưa: "+dinhDangTien(tienDaThu)+" đ. Tiền thừa trả khách: "+dinhDangTien(tienThua)+" đ.":"Thanh toán tại quầy");
 
         jdbcTemplate.update("""
                 INSERT INTO lich_su_hoa_don (
                     id_hoa_don, trang_thai, thoi_gian, ghi_chu, nguoi_cap_nhat, nguoi_thuc_hien, loai_nguoi_thuc_hien
                 ) VALUES (?, ?, SYSDATETIME(), ?, ?, ?, 'NHAN_VIEN')
-                """, idHoaDon,giao==null?5:2,giao==null?"Hoàn tất bán hàng tại quầy":
-                        "Đã thanh toán tại quầy và xác nhận giao hàng. Chờ chuẩn bị hàng.", nhanVien.getId(), nhanVien.getId());
+                """, idHoaDon,trangThaiTao,qr?"Tạo hóa đơn tại quầy, chờ khách thanh toán QR.":(giao==null?"Hoàn tất bán hàng tại quầy":
+                        "Đã thanh toán tại quầy và xác nhận giao hàng. Chờ chuẩn bị hàng."), nhanVien.getId(), nhanVien.getId());
 
         if (tongKet.getIdPhieuGiamGia() != null) {
             int soPhieuCapNhat = jdbcTemplate.update("""

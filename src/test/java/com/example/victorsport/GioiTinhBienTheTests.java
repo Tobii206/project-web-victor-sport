@@ -66,7 +66,7 @@ class GioiTinhBienTheTests {
         assertEquals(Map.of(12,1),session.getAttribute("gioHangOnline"));
     }
     @Test void locTaiQuayGiuLuaChonKhiThemHangVaChoChonLaiTatCa() {
-        var s=mock(BanHangTaiQuayService.class);var c=new BanHangTaiQuayController(s);
+        var s=mock(BanHangTaiQuayService.class);var c=new BanHangTaiQuayController(s, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class));
         var session=new MockHttpSession();session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,new NguoiDungDangNhap(2,"nv@gmail.com","Nhân viên","Bán hàng"));
         for(String gender:List.of("NAM","NU","UNISEX")) {
             c.hienThiBanHangTaiQuay("Nike",null,gender,session,new ExtendedModelMap());

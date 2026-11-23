@@ -25,20 +25,20 @@ class PhanTrangHoaDonTests {
         assertEquals(2,page.get("trang"));assertEquals(3,page.get("soTrang"));assertEquals(25,page.get("tongHoaDon"));
         assertEquals(11,page.get("tuDong"));assertEquals(20L,page.get("denDong"));
         verify(j).queryForList(contains("ORDER BY COALESCE(ngay_thanh_toan,ngay_tao) DESC,id DESC OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY"),
-                eq("%%"),eq("%%"),eq("%%"),eq(10));
+                eq("%%"),eq("%%"),eq("%%"),eq("%%"),eq(10));
     }
     @Test void trangCuoiVaTrangVuotPhamViKhongHienBangTrongGia() {
         for(int requested:List.of(3,999,Integer.MAX_VALUE)) {
             var j=jdbc(21);var page=new HoaDonService(j).layTrangHoaDon("",null,"","",null,null,requested);
             assertEquals(3,page.get("trang"));assertEquals(21,page.get("tuDong"));assertEquals(21L,page.get("denDong"));
-            verify(j).queryForList(contains("OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY"),eq("%%"),eq("%%"),eq("%%"),eq(20));
+            verify(j).queryForList(contains("OFFSET ? ROWS FETCH NEXT 10 ROWS ONLY"),eq("%%"),eq("%%"),eq("%%"),eq("%%"),eq(20));
         }
     }
     @Test void khongCoKetQuaVaTrangAmVanAnToan() {
         for(int requested:List.of(-3,0,8)) {
             var j=jdbc(0);var page=new HoaDonService(j).layTrangHoaDon("",null,"","",null,null,requested);
             assertEquals(1,page.get("trang"));assertEquals(1,page.get("soTrang"));assertEquals(0,page.get("tuDong"));assertEquals(0L,page.get("denDong"));
-            verify(j).queryForList(contains("FETCH NEXT 10 ROWS ONLY"),eq("%%"),eq("%%"),eq("%%"),eq(0));
+            verify(j).queryForList(contains("FETCH NEXT 10 ROWS ONLY"),eq("%%"),eq("%%"),eq("%%"),eq("%%"),eq(0));
         }
     }
     @Test void demVaLayDuLieuDungChungBoLocVaThamSo() {
@@ -47,11 +47,11 @@ class PhanTrangHoaDonTests {
         var sql=org.mockito.ArgumentCaptor.forClass(String.class);var args=org.mockito.ArgumentCaptor.forClass(Object[].class);
         verify(j).queryForObject(sql.capture(),eq(Integer.class),args.capture());
         assertTrue(sql.getValue().contains("loai_don IN (0,2)"));assertTrue(sql.getValue().contains(")>=ISNULL(tong_tien_sau_giam,0)"));
-        assertArrayEquals(new Object[]{"%HD%","%HD%","%HD%",4,tu.atStartOfDay(),den.plusDays(1).atStartOfDay()},args.getValue());
+        assertArrayEquals(new Object[]{"%HD%","%HD%","%HD%","%HD%",4,tu.atStartOfDay(),den.plusDays(1).atStartOfDay()},args.getValue());
         var dataSql=org.mockito.ArgumentCaptor.forClass(String.class);var dataArgs=org.mockito.ArgumentCaptor.forClass(Object[].class);
         verify(j).queryForList(dataSql.capture(),dataArgs.capture());
         assertTrue(dataSql.getValue().contains(sql.getValue().substring("SELECT COUNT(*) FROM hoa_don".length())));
-        assertArrayEquals(new Object[]{"%HD%","%HD%","%HD%",4,tu.atStartOfDay(),den.plusDays(1).atStartOfDay(),10},dataArgs.getValue());
+        assertArrayEquals(new Object[]{"%HD%","%HD%","%HD%","%HD%",4,tu.atStartOfDay(),den.plusDays(1).atStartOfDay(),10},dataArgs.getValue());
     }
     @Test void soTrangTronChucVaCuaSoChiHienToiDaNamNutSo() {
         var j=jdbc(100);var page=new HoaDonService(j).layTrangHoaDon("",null,"","",null,null,10);
@@ -65,7 +65,7 @@ class PhanTrangHoaDonTests {
     @Test void controllerNhanSoTrangVaTraThongTinPhanTrang() throws Exception {
         var service=mock(HoaDonService.class);var session=new MockHttpSession();
         session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,new NguoiDungDangNhap(2,"nv@example.com","Nhân viên","Bán hàng"));
-        when(service.layTrangHoaDon(eq("HD"),isNull(),eq("online"),eq(""),isNull(),isNull(),eq(2)))
+        when(service.layTrangHoaDon(eq("HD"),isNull(),eq("online"),eq(""),isNull(),isNull(),eq(2),eq(""),isNull(),isNull(),eq("")))
                 .thenReturn(Map.of("danhSachHoaDon",List.of(),"trang",2,"soTrang",3,"tongHoaDon",25));
         MockMvcBuilders.standaloneSetup(new HoaDonController(service)).build()
                 .perform(get("/quan-ly/hoa-don").session(session).param("trang","2").param("tuKhoa","HD").param("loaiDon","online"))

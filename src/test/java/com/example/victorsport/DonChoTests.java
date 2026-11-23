@@ -27,7 +27,7 @@ class DonChoTests {
     @BeforeEach
     void chuanBi() {
         jdbc = mock(JdbcTemplate.class);
-        service = spy(new BanHangTaiQuayService(jdbc));
+        service = spy(new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class)));
         gioHang = new GioHangTaiQuay();
         nhanVien = new NguoiDungDangNhap(2, "nv@example.com", "Nhân viên", "Bán hàng");
         yeuCau = new BanHangTaiQuayService.YeuCauThanhToan(null, null, null, null, null, 1, null, null,BigDecimal.ZERO);

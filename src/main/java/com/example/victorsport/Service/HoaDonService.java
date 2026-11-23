@@ -37,7 +37,14 @@ public class HoaDonService {
     @Transactional(readOnly=true)
     public Map<String,Object> layTrangHoaDon(String tuKhoa,Integer trangThai,String loaiDon,String thanhToan,
                                              java.time.LocalDate tuNgay,java.time.LocalDate denNgay,int trang) {
-        var loc=locHoaDon(tuKhoa,trangThai,loaiDon,thanhToan,tuNgay,denNgay);
+        return layTrangHoaDon(tuKhoa,trangThai,loaiDon,thanhToan,tuNgay,denNgay,trang,"",null,null,"");
+    }
+
+    @Transactional(readOnly=true)
+    public Map<String,Object> layTrangHoaDon(String tuKhoa,Integer trangThai,String loaiDon,String thanhToan,
+            java.time.LocalDate tuNgay,java.time.LocalDate denNgay,int trang,String phuongThuc,
+            BigDecimal tienTu,BigDecimal tienDen,String hoanTien) {
+        var loc=locHoaDon(tuKhoa,trangThai,loaiDon,thanhToan,tuNgay,denNgay,phuongThuc,tienTu,tienDen,hoanTien);
         Integer dem=jdbcTemplate.queryForObject("SELECT COUNT(*) FROM hoa_don"+loc.sql(),Integer.class,loc.args().toArray());
         int tong=dem==null?0:dem,soTrang=(int)Math.max(1,(tong+9L)/10);
         int hienTai=Math.max(1,Math.min(trang,soTrang));
@@ -49,6 +56,20 @@ public class HoaDonService {
 
     private LocHoaDon locHoaDon(String tuKhoa,Integer trangThai,String loaiDon,String thanhToan,
                                 java.time.LocalDate tuNgay,java.time.LocalDate denNgay) {
+        return locHoaDon(tuKhoa,trangThai,loaiDon,thanhToan,tuNgay,denNgay,"",null,null,"");
+    }
+
+    private LocHoaDon locHoaDon(String tuKhoa,Integer trangThai,String loaiDon,String thanhToan,
+            java.time.LocalDate tuNgay,java.time.LocalDate denNgay,String phuongThuc,
+            BigDecimal tienTu,BigDecimal tienDen,String hoanTien) {
+        phuongThuc=phuongThuc==null?"":phuongThuc;hoanTien=hoanTien==null?"":hoanTien;
+        if(!Set.of("","tien-mat","cod","qr").contains(phuongThuc)
+                || !Set.of("","chua-yeu-cau","dang-xu-ly","hoan-mot-phan","hoan-toan-bo").contains(hoanTien))
+            throw new IllegalArgumentException("Bộ lọc nâng cao không hợp lệ.");
+        for(var tien:new BigDecimal[]{tienTu,tienDen}) if(tien!=null && (tien.signum()<0 || tien.stripTrailingZeros().scale()>0 || tien.compareTo(new BigDecimal("9999999999999999"))>0))
+            throw new IllegalArgumentException("Khoảng tổng tiền phải là số đồng nguyên, không âm và không vượt 16 chữ số.");
+        if(tienTu!=null && tienDen!=null && tienTu.compareTo(tienDen)>0)
+            throw new IllegalArgumentException("Tổng tiền từ không được lớn hơn tổng tiền đến.");
         if(trangThai!=null && (trangThai<0 || trangThai>6)) throw new IllegalArgumentException("Trạng thái hóa đơn không hợp lệ.");
         loaiDon=loaiDon==null?"":loaiDon;thanhToan=thanhToan==null?"":thanhToan;
         if(!java.util.Set.of("","online","tai-quay").contains(loaiDon) || !java.util.Set.of("","da-thanh-toan","chua-thanh-toan").contains(thanhToan))
@@ -58,8 +79,8 @@ public class HoaDonService {
             tuKhoa = "";
         }
         String tuKhoaTimKiem = "%" + tuKhoa.trim() + "%";
-        String sql=" WHERE ISNULL(xoa_mem,0)=0 AND (ma_hoa_don LIKE ? OR ten_khach_hang COLLATE Vietnamese_100_CI_AI LIKE ? OR so_dien_thoai_khach_hang LIKE ?)";
-        var args=new java.util.ArrayList<Object>(List.of(tuKhoaTimKiem,tuKhoaTimKiem,tuKhoaTimKiem));
+        String sql=" WHERE ISNULL(xoa_mem,0)=0 AND (ma_hoa_don LIKE ? OR ten_khach_hang COLLATE Vietnamese_100_CI_AI LIKE ? OR so_dien_thoai_khach_hang LIKE ? OR EXISTS (SELECT 1 FROM van_don_ghn vd WHERE vd.id_hoa_don=hoa_don.id AND vd.ma_van_don LIKE ?))";
+        var args=new java.util.ArrayList<Object>(List.of(tuKhoaTimKiem,tuKhoaTimKiem,tuKhoaTimKiem,tuKhoaTimKiem));
         if(trangThai!=null) {sql+=" AND trang_thai_hien_tai=?";args.add(trangThai);}
         if("online".equals(loaiDon)) sql+=" AND loai_don=1";
         else if("tai-quay".equals(loaiDon)) sql+=" AND loai_don IN (0,2)";
@@ -70,6 +91,18 @@ public class HoaDonService {
                     +" AND gd.trang_thai=N'thanh_cong' AND ISNULL(gd.xoa_mem,0)=0)"
                     +("da-thanh-toan".equals(thanhToan)?">=":"<")+"ISNULL(tong_tien_sau_giam,0)";
         }
+        if(tienTu!=null){sql+=" AND tong_tien_sau_giam>=?";args.add(tienTu);}
+        if(tienDen!=null){sql+=" AND tong_tien_sau_giam<=?";args.add(tienDen);}
+        if(!phuongThuc.isEmpty()) {
+            sql+=" AND (SELECT TOP 1 pt.nha_cung_cap FROM giao_dich_thanh_toan gd JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan"
+                +" WHERE gd.id_hoa_don=hoa_don.id AND ISNULL(gd.xoa_mem,0)=0"
+                +" AND (gd.trang_thai<>N'da_huy' OR pt.nha_cung_cap IN (N'VNPAY_SANDBOX',N'QR_DEMO')) ORDER BY gd.id DESC)";
+            sql+=switch(phuongThuc){case "tien-mat"->"=N'POS'";case "cod"->"=N'COD'";default->" IN (N'QR_DEMO',N'VNPAY_SANDBOX',N'VietQR')";};
+        }
+        if("chua-yeu-cau".equals(hoanTien)) sql+=" AND NOT EXISTS (SELECT 1 FROM yeu_cau_tra_hang yc WHERE yc.id_hoa_don=hoa_don.id)";
+        if("dang-xu-ly".equals(hoanTien)) sql+=" AND EXISTS (SELECT 1 FROM yeu_cau_tra_hang yc WHERE yc.id_hoa_don=hoa_don.id AND yc.trang_thai NOT IN ('DA_HOAN_TIEN','TU_CHOI','DA_HUY'))";
+        if("hoan-mot-phan".equals(hoanTien)) sql+=" AND ISNULL(tong_tien_da_hoan,0)>0 AND EXISTS (SELECT 1 FROM hoa_don_chi_tiet ct WHERE ct.id_hoa_don=hoa_don.id AND ct.so_luong>ISNULL(ct.so_luong_da_tra,0))";
+        if("hoan-toan-bo".equals(hoanTien)) sql+=" AND ISNULL(tong_tien_da_hoan,0)>0 AND NOT EXISTS (SELECT 1 FROM hoa_don_chi_tiet ct WHERE ct.id_hoa_don=hoa_don.id AND ct.so_luong>ISNULL(ct.so_luong_da_tra,0))";
         return new LocHoaDon(sql,args);
     }
 
@@ -130,8 +163,14 @@ public class HoaDonService {
             if (!thanhToan.isEmpty()) {
                 hd.put("phuong_thuc", thanhToan.get(0).get("ten_phuong_thuc_thanh_toan"));
                 String ghiChu = java.util.Objects.toString(thanhToan.get(0).get("ghi_chu"), "");
-                if (ghiChu.startsWith("Thanh toán tại quầy. Tiền khách đưa: "))
-                    hd.put("ghi_chu_tien_mat", ghiChu.substring("Thanh toán tại quầy. ".length()));
+                if (ghiChu.startsWith("Thanh toán tại quầy. Tiền khách đưa: ")) {
+                    var khop=java.util.regex.Pattern.compile("^Thanh toán tại quầy\\. Tiền khách đưa: ([0-9]+(?:\\.[0-9]+)?) đ\\. Tiền thừa trả khách: ([0-9]+(?:\\.[0-9]+)?) đ\\.$").matcher(ghiChu);
+                    if(khop.matches()) {
+                        String daDua=BanHangTaiQuayService.dinhDangTien(new BigDecimal(khop.group(1)));
+                        String tienThua=BanHangTaiQuayService.dinhDangTien(new BigDecimal(khop.group(2)));
+                        hd.put("ghi_chu_tien_mat","Tiền khách đưa: "+daDua+" đ. Tiền thừa trả khách: "+tienThua+" đ.");
+                    } else hd.put("ghi_chu_tien_mat",ghiChu.substring("Thanh toán tại quầy. ".length()));
+                }
             }
         }
         var vd=jdbcTemplate.queryForList("SELECT ma_van_don,trang_thai,phi_thuc_te,ngay_cap_nhat,ten_tinh,ten_xa FROM van_don_ghn WHERE id_hoa_don=?",id);
@@ -444,7 +483,7 @@ public class HoaDonService {
                     actor.loai AS loai_tac_nhan
                 FROM lich_su_hoa_don ls JOIN hoa_don hd ON hd.id=ls.id_hoa_don
                 CROSS APPLY(SELECT CASE
-                    WHEN NULLIF(ls.loai_nguoi_thuc_hien,'') IS NOT NULL THEN ls.loai_nguoi_thuc_hien
+                    WHEN NULLIF(ls.loai_nguoi_thuc_hien,'') IS NOT NULL THEN LOWER(ls.loai_nguoi_thuc_hien)
                     WHEN ls.nguoi_cap_nhat IS NOT NULL THEN 'nhan_vien'
                     WHEN ls.ghi_chu LIKE N'Khách đặt hàng online%' OR ls.ghi_chu LIKE N'Khách hàng xác nhận đã nhận%' THEN 'khach_hang'
                     WHEN ls.ghi_chu IN (N'Đã thanh toán QR',N'Thanh toán QR: đã xác nhận trên điện thoại. Chờ cửa hàng xác nhận đơn.') THEN 'he_thong'
@@ -452,7 +491,7 @@ public class HoaDonService {
                 LEFT JOIN nhan_vien nv ON actor.loai='nhan_vien' AND nv.id=COALESCE(ls.nguoi_thuc_hien,ls.nguoi_cap_nhat)
                 LEFT JOIN quyen_han q ON q.id=nv.id_quyen_han
                 LEFT JOIN khach_hang kh ON actor.loai='khach_hang' AND kh.id=COALESCE(ls.nguoi_thuc_hien,hd.id_khach_hang)
-                WHERE ls.id_hoa_don=? AND ISNULL(ls.xoa_mem,0)=0 ORDER BY ls.thoi_gian,ls.id
+                WHERE ls.id_hoa_don=? AND ISNULL(ls.xoa_mem,0)=0 AND (ls.ghi_chu IS NULL OR ls.ghi_chu NOT LIKE N'Trả hàng TH%') ORDER BY ls.thoi_gian,ls.id
                 """, idHoaDon));
         themLichSuTraHang(lichSu,idHoaDon);
         var ketQua=new java.util.ArrayList<Map<String,Object>>();
@@ -518,7 +557,7 @@ public class HoaDonService {
     }
 
     private void themNguoiThaoTac(Map<String,Object> buoc) {
-        String loai=String.valueOf(buoc.get("loai_tac_nhan"));
+        String loai=String.valueOf(buoc.get("loai_tac_nhan")).toLowerCase(java.util.Locale.ROOT);
         String ten,ma="",vaiTro;
         switch(loai) {
             case "nhan_vien" -> {
@@ -743,7 +782,7 @@ public class HoaDonService {
         List<Map<String,Object>> ds;
         if (idAdmin != null) ds = jdbcTemplate.queryForList("""
                 SELECT trang_thai_hien_tai,id_phieu_giam_gia FROM hoa_don WITH (UPDLOCK,HOLDLOCK)
-                WHERE id=? AND loai_don IN (1,2) AND ISNULL(xoa_mem,0)=0
+                WHERE id=? AND loai_don IN (0,1,2) AND ISNULL(xoa_mem,0)=0
                 """,idHoaDon);
         else if(idKhachHang==null) ds=jdbcTemplate.queryForList("SELECT trang_thai_hien_tai,id_phieu_giam_gia FROM hoa_don WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND id_khach_hang IS NULL AND loai_don IN (1,2) AND ISNULL(xoa_mem,0)=0",idHoaDon);
         else ds = jdbcTemplate.queryForList("""
@@ -775,7 +814,7 @@ public class HoaDonService {
         int dong;
         if (idAdmin != null) dong = jdbcTemplate.update("""
                 UPDATE hoa_don SET trang_thai_hien_tai=6,ngay_cap_nhat=SYSDATETIME(),nguoi_cap_nhat=?
-                WHERE id=? AND trang_thai_hien_tai=1 AND loai_don IN (1,2) AND ISNULL(xoa_mem,0)=0
+                WHERE id=? AND trang_thai_hien_tai=1 AND loai_don IN (0,1,2) AND ISNULL(xoa_mem,0)=0
                 """,idAdmin,idHoaDon);
         else if(idKhachHang==null) dong=jdbcTemplate.update("UPDATE hoa_don SET trang_thai_hien_tai=6,ngay_cap_nhat=SYSDATETIME() WHERE id=? AND id_khach_hang IS NULL AND trang_thai_hien_tai IN (1,2,3) AND loai_don IN (1,2) AND ISNULL(xoa_mem,0)=0",idHoaDon);
         else dong = jdbcTemplate.update("""

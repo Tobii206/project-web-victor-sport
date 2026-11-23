@@ -27,12 +27,12 @@ class PhieuTaiQuayTests {
         var service=mock(BanHangTaiQuayService.class);var session=session();
         when(service.layPhieuGiamGiaKhaDung(any())).thenReturn(List.of(coupon()));
         when(service.tinhTongKet(any(),isNull())).thenReturn(new TongKetBanHang(new BigDecimal("3000000"),new BigDecimal("200000"),new BigDecimal("2800000"),"Giảm 200K",3));
-        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build()
+        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build()
                 .perform(get("/pos").session(session)).andExpect(model().attribute("selectedDiscountCouponId",3));
         assertNull(session.getAttribute("idPhieuGiamGiaTaiQuay"));
     }
     @Test void tuChonPhieuBangDotVaTonTrongPhieuNhanVienChonDuGiamItHon() throws Exception {
-        var jdbc=mock(JdbcTemplate.class);var service=new BanHangTaiQuayService(jdbc);
+        var jdbc=mock(JdbcTemplate.class);var service=new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class));
         var gio=(GioHangTaiQuay)session().getAttribute("gioHangTaiQuay");
         when(jdbc.queryForList(contains("FROM chi_tiet_dot_giam_gia"),eq(1))).thenReturn(List.of(Map.of("loai_giam_gia",true,"gia_tri",new BigDecimal("300000"))));
         org.mockito.stubbing.Answer<Object> phieu=invocation->{
@@ -50,7 +50,7 @@ class PhieuTaiQuayTests {
     }
     @Test void khongChoChonPhieuKhongConDuDieuKien() throws Exception {
         var service=mock(BanHangTaiQuayService.class);var session=session();session.setAttribute("idPhieuGiamGiaTaiQuay",3);
-        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build()
+        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build()
                 .perform(post("/pos/phieu-giam-gia/chon").session(session).param("discountCouponId","3"))
                 .andExpect(redirectedUrl("/pos")).andExpect(flash().attributeExists("error"));
         assertNull(session.getAttribute("idPhieuGiamGiaTaiQuay"));
@@ -58,21 +58,21 @@ class PhieuTaiQuayTests {
     @Test void vanChonDuocPhieuDuDieuKienVaThongBaoSoSanhUuDai() throws Exception {
         var service=mock(BanHangTaiQuayService.class);var session=session();
         when(service.layPhieuGiamGiaKhaDung(any())).thenReturn(List.of(coupon()));
-        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build()
+        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build()
                 .perform(post("/pos/phieu-giam-gia/chon").session(session).param("discountCouponId","3"))
                 .andExpect(redirectedUrl("/pos")).andExpect(flash().attributeExists("success"));
         assertEquals(3,session.getAttribute("idPhieuGiamGiaTaiQuay"));
     }
     @Test void phieuDaChonHetHanSeBoChonKhiTaiLai() throws Exception {
         var service=mock(BanHangTaiQuayService.class);var session=session();session.setAttribute("idPhieuGiamGiaTaiQuay",3);
-        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service)).build()
+        MockMvcBuilders.standaloneSetup(new BanHangTaiQuayController(service, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class))).build()
                 .perform(get("/pos").session(session)).andExpect(view().name("admin/pos/show"))
                 .andExpect(model().attribute("discountCoupons",List.of()));
         assertNull(session.getAttribute("idPhieuGiamGiaTaiQuay"));
         verify(service).tinhTongKet(any(),isNull());
     }
     @Test void caDanhSachVaTuChonVaChonTrucTiepDeuLoaiFreeship() {
-        var jdbc=mock(JdbcTemplate.class);var service=new BanHangTaiQuayService(jdbc);
+        var jdbc=mock(JdbcTemplate.class);var service=new BanHangTaiQuayService(jdbc, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class));
         var goc=new BigDecimal("3000000");var gio=new GioHangTaiQuay();
         service.layPhieuGiamGiaKhaDung(goc);service.tinhTongKet(gio);service.tinhTongKet(gio,3);
         var sql=org.mockito.ArgumentCaptor.forClass(String.class);

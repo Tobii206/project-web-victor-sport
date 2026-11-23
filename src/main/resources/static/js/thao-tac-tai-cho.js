@@ -369,6 +369,12 @@
         if (method === 'POST' && !(/^\/pos\//.test(url.pathname) || /^\/quan-ly\//.test(url.pathname)
             || /^\/gio-hang\//.test(url.pathname) || /^\/tai-khoan\/dia-chi\//.test(url.pathname)
             || /^\/don-hang\//.test(url.pathname) || url.pathname === '/thanh-toan/ghn/bao-gia')) return;
+        if (method === 'POST' && url.pathname === '/pos/checkout') {
+            var phuongThuc = form.querySelector('[name="paymentMethodId"]');
+            var luaChon = phuongThuc && phuongThuc.selectedOptions[0];
+            // Để máy chủ tải trang có hộp QR; cập nhật nội dung tại chỗ sẽ bỏ mất dialog nằm ngoài main.
+            if (luaChon && luaChon.dataset.qrTuDong === 'true') return;
+        }
         e.preventDefault();if (dangGui) return;
         var data = new FormData(form);
         if (nut && nut.name) data.append(nut.name, nut.value);

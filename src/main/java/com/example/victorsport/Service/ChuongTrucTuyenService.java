@@ -56,15 +56,16 @@ public class ChuongTrucTuyenService {
     }
     public void donThayDoi(int idHoaDon) {
         sauCommit(()->{
-            var ds=jdbc.queryForList("SELECT id_khach_hang FROM hoa_don WHERE id=? AND loai_don IN(1,2) AND ISNULL(xoa_mem,0)=0",idHoaDon);
+            var ds=jdbc.queryForList("SELECT id_khach_hang FROM hoa_don WHERE id=? AND ISNULL(xoa_mem,0)=0 AND (loai_don IN(1,2) OR EXISTS (SELECT 1 FROM lich_su_hoa_don ls WHERE ls.id_hoa_don=hoa_don.id AND ls.ghi_chu LIKE N'Trả hàng TH%'))",idHoaDon);
             if(ds.isEmpty()) return;
             Object kh=ds.get(0).get("id_khach_hang");
-            cacPhien.forEach((ma,p)->{if(p.kenh.equals("admin") || p.kenh.equals("khach") && kh instanceof Number n && p.chu==n.intValue()) gui(ma,p,true);});
+            cacPhien.forEach((ma,p)->{if(noiBo(p.kenh) || p.kenh.equals("khach") && kh instanceof Number n && p.chu==n.intValue()) gui(ma,p,true);});
         });
     }
     public void daDoc(boolean admin,int chu) {
-        sauCommit(()->cacPhien.forEach((ma,p)->{if(p.kenh.equals(admin?"admin":"khach") && p.chu==chu) gui(ma,p,true);}));
+        sauCommit(()->cacPhien.forEach((ma,p)->{if(admin?noiBo(p.kenh):p.kenh.equals("khach") && p.chu==chu) gui(ma,p,true);}));
     }
+    private boolean noiBo(String kenh) { return "admin".equals(kenh) || "noi-bo".equals(kenh); }
     public void duLieuThayDoi(String nhom) {
         sauCommit(()->cacPhien.forEach((ma,p)->{
             String guiNhom=nhom;

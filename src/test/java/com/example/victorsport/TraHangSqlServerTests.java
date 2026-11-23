@@ -180,4 +180,27 @@ class TraHangSqlServerTests {
             assertThrows(IllegalArgumentException.class,()->s.tao(hd,kh,Map.of(row,1),form(),List.of(photo)));
             return null;});
     }
+
+    @Test void locHoaDonHoanTienTungPhanVaToanBoKhongTinhPhiShip() {
+        tx.execute(status->{status.setRollbackOnly();int partial=taoDon(),full=taoDon(),none=taoDon();
+            jdbc.update("UPDATE hoa_don SET tong_tien_da_hoan=100 WHERE id=?",partial);
+            jdbc.update("UPDATE hoa_don_chi_tiet SET so_luong_da_tra=1 WHERE id_hoa_don=?",partial);
+            jdbc.update("UPDATE hoa_don SET tong_tien_da_hoan=200 WHERE id=?",full);
+            jdbc.update("UPDATE hoa_don_chi_tiet SET so_luong_da_tra=3 WHERE id_hoa_don=?",full);
+            var s=new com.example.victorsport.Service.HoaDonService(jdbc);
+            for(String filter:List.of("hoan-mot-phan","hoan-toan-bo","chua-yeu-cau","dang-xu-ly")) {
+                var page=s.layTrangHoaDon("TEST_RETURN_ROLLBACK",null,"online","da-thanh-toan",null,null,1,"",new BigDecimal("230"),new BigDecimal("230"),filter);
+                var rows=(List<Map<String,Object>>)page.get("danhSachHoaDon");
+                var ids=rows.stream().map(r->((Number)r.get("id")).intValue()).toList();
+                if(filter.equals("hoan-mot-phan")){assertTrue(ids.contains(partial));assertFalse(ids.contains(full));assertFalse(ids.contains(none));}
+                if(filter.equals("hoan-toan-bo")){assertTrue(ids.contains(full));assertFalse(ids.contains(partial));assertFalse(ids.contains(none));}
+                if(filter.equals("dang-xu-ly"))assertTrue(ids.isEmpty());
+                if(filter.equals("chua-yeu-cau"))assertTrue(ids.containsAll(List.of(partial,full,none)));
+            }
+            // Exercise payment provider subquery and tracking search against SQL Server too.
+            for(String provider:List.of("tien-mat","cod","qr"))
+                assertNotNull(s.layTrangHoaDon("TEST_RETURN_ROLLBACK",null,"","",null,null,1,provider,null,null,""));
+            assertEquals(0,s.layTrangHoaDon("NO_SUCH_TRACKING_908779",null,"","",null,null,1,"",null,null,"").get("tongHoaDon"));
+            return null;});
+    }
 }

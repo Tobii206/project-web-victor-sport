@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import com.example.victorsport.Dto.NguoiDungDangNhap;
 import com.example.victorsport.Dto.SanPhamTrongGio;
 import com.example.victorsport.Service.BanHangTaiQuayService;
+import com.example.victorsport.Service.QrDemoService;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +33,13 @@ public class BanHangTaiQuayController {
     private static final String KHOA_BAO_GIA = "baoGiaGhnTaiQuay";
 
     private final BanHangTaiQuayService banHangTaiQuayService;
+    private final QrDemoService qrDemoService;
+    private final QrDemoController qrDemoController;
 
-    public BanHangTaiQuayController(BanHangTaiQuayService banHangTaiQuayService) {
+    public BanHangTaiQuayController(BanHangTaiQuayService banHangTaiQuayService,QrDemoService qrDemoService,QrDemoController qrDemoController) {
         this.banHangTaiQuayService = banHangTaiQuayService;
+        this.qrDemoService=qrDemoService;
+        this.qrDemoController=qrDemoController;
     }
 
     @GetMapping("/pos")
@@ -41,6 +47,7 @@ public class BanHangTaiQuayController {
                                         @RequestParam(value = "customerKeyword", required = false) String tuKhoaKhachHang,
                                         @RequestParam(required=false) String doiTuong,
                                         HttpSession phienDangNhap,
+                                        HttpServletRequest request,
                                         Model model) {
         NguoiDungDangNhap nguoiDungDangNhap = DangNhapController.layNguoiDungDangNhap(phienDangNhap, model);
         if (nguoiDungDangNhap == null) {
@@ -76,12 +83,26 @@ public class BanHangTaiQuayController {
         if (idKhachHang != null) {
             try {
                 model.addAttribute("khachHangDangChon", banHangTaiQuayService.layKhachHang(idKhachHang));
+                model.addAttribute("diaChiGiaoHangDaLuu",banHangTaiQuayService.layDiaChiGiaoHangDaLuu(idKhachHang));
             } catch (IllegalArgumentException loi) {
                 phienDangNhap.removeAttribute(KHOA_KHACH_HANG);
                 model.addAttribute("error", loi.getMessage());
             }
         }
         model.addAttribute("paymentMethods", banHangTaiQuayService.layPhuongThucThanhToan());
+        model.addAttribute("qrTaiQuayBat",qrDemoService.dangBat());
+        Object qrPosId=phienDangNhap.getAttribute("qrTaiQuayDangCho");
+        if(qrPosId instanceof Integer idQr) {
+            var giaoDichQr=qrDemoService.layTaiQuay(idQr,nguoiDungDangNhap.getId());
+            if(giaoDichQr==null || ((Number)giaoDichQr.get("trang_thai_hien_tai")).intValue()==6)
+                phienDangNhap.removeAttribute("qrTaiQuayDangCho");
+            else {
+                if(phienDangNhap.getAttribute("csrfQrDemo")==null)phienDangNhap.setAttribute("csrfQrDemo",java.util.UUID.randomUUID().toString());
+                model.addAttribute("qrPos",giaoDichQr);
+                model.addAttribute("anhQrPos",qrDemoService.anhQr(qrDemoController.urlQuet(request,giaoDichQr.get("ma_yeu_cau").toString())));
+                if("thanh_cong".equals(giaoDichQr.get("trang_thai")))phienDangNhap.removeAttribute("qrTaiQuayDangCho");
+            }
+        }
         if(phienDangNhap.getAttribute("csrfGiaoHangTaiQuay")==null)
             phienDangNhap.setAttribute("csrfGiaoHangTaiQuay",java.util.UUID.randomUUID().toString());
         var cacPhieu=banHangTaiQuayService.layPhieuGiamGiaKhaDung(gioHang.getTamTinh());
@@ -346,9 +367,11 @@ public class BanHangTaiQuayController {
         try {
             java.math.BigDecimal tienDaThu=null;
             if(!"luu-don-cho".equals(hanhDong)) {
-                if(tienKhachDaThanhToan==null || !tienKhachDaThanhToan.trim().matches("[0-9]{1,16}(\\.[0-9]{1,2})?"))
-                    throw new IllegalArgumentException("Vui lòng nhập số tiền khách đưa hợp lệ.");
-                tienDaThu=new java.math.BigDecimal(tienKhachDaThanhToan.trim());
+                if(!qrDemoService.laPhuongThucQr(idPhuongThucThanhToan)) {
+                    if(tienKhachDaThanhToan==null || !tienKhachDaThanhToan.trim().matches("[0-9]{1,16}(\\.[0-9]{1,2})?"))
+                        throw new IllegalArgumentException("Vui lòng nhập số tiền khách đưa hợp lệ.");
+                    tienDaThu=new java.math.BigDecimal(tienKhachDaThanhToan.trim());
+                }
             }
             BanHangTaiQuayService.YeuCauThanhToan yeuCau = new BanHangTaiQuayService.YeuCauThanhToan(
                     idKhachHang, tenKhachHang, soDienThoai, email, diaChi,
@@ -387,11 +410,15 @@ public class BanHangTaiQuayController {
             phienDangNhap.removeAttribute(KHOA_DON_CHO);
             phienDangNhap.removeAttribute(KHOA_KHACH_HANG);
             phienDangNhap.removeAttribute(KHOA_BAO_GIA);
-            thuocTinhChuyenHuong.addFlashAttribute("success", (giaoHang?"Đã thanh toán và xác nhận đơn giao hàng tại quầy. Mã hóa đơn: #":"Thanh toán thành công. Mã hóa đơn nội bộ: #") + idHoaDon);
+            boolean qr=qrDemoService.laPhuongThucQr(idPhuongThucThanhToan);
+            if(qr) {
+                phienDangNhap.setAttribute("qrTaiQuayDangCho",idHoaDon);
+                phienDangNhap.setAttribute("csrfQrDemo",java.util.UUID.randomUUID().toString());
+            } else thuocTinhChuyenHuong.addFlashAttribute("success", (giaoHang?"Đã thanh toán và xác nhận đơn giao hàng tại quầy. Mã hóa đơn: #":"Thanh toán thành công. Mã hóa đơn nội bộ: #") + idHoaDon);
             if(yeuCau.getTienThua().signum()>0) thuocTinhChuyenHuong.addFlashAttribute("success",
                     "Thanh toán thành công. Mã hóa đơn: #"+idHoaDon+". Tiền thừa trả khách: "+
-                            java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("vi-VN")).format(yeuCau.getTienThua())+" đ.");
-            thuocTinhChuyenHuong.addFlashAttribute("hoaDonVuaTao",idHoaDon);
+                            BanHangTaiQuayService.dinhDangTien(yeuCau.getTienThua())+" đ.");
+            if(!qr)thuocTinhChuyenHuong.addFlashAttribute("hoaDonVuaTao",idHoaDon);
         } catch (IllegalArgumentException loi) {
             thuocTinhChuyenHuong.addFlashAttribute("error", loi.getMessage());
             thuocTinhChuyenHuong.addFlashAttribute("paidAmount",tienKhachDaThanhToan);
@@ -405,6 +432,39 @@ public class BanHangTaiQuayController {
         }
         }
         return "redirect:/pos";
+    }
+
+    @GetMapping("/pos/thanh-toan-qr/{id}/trang-thai")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<Map<String,Object>> trangThaiQrTaiQuay(@org.springframework.web.bind.annotation.PathVariable int id,
+            HttpSession session,Model model) {
+        NguoiDungDangNhap nv=DangNhapController.layNguoiDungDangNhap(session,model);
+        if(nv==null) return org.springframework.http.ResponseEntity.status(401).build();
+        var gd=qrDemoService.layTaiQuay(id,nv.getId());
+        if(gd==null)return org.springframework.http.ResponseEntity.notFound().build();
+        boolean success="thanh_cong".equals(gd.get("trang_thai"));
+        boolean daHuy=((Number)gd.get("trang_thai_hien_tai")).intValue()==6;
+        if((success || daHuy) && java.util.Objects.equals(session.getAttribute("qrTaiQuayDangCho"),id))
+            session.removeAttribute("qrTaiQuayDangCho");
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(Map.of(
+                "trangThai",gd.get("trang_thai"),"conLai",gd.get("con_lai"),"hetHan",Boolean.TRUE.equals(gd.get("het_han")),"daThanhToan",success,"daHuy",daHuy));
+    }
+
+    @PostMapping("/pos/thanh-toan-qr/{id}/tai-lai")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<Map<String,String>> taiLaiQrTaiQuay(@org.springframework.web.bind.annotation.PathVariable int id,
+            @RequestParam String csrf,@RequestParam String maCu,HttpSession session,Model model,HttpServletRequest request) {
+        NguoiDungDangNhap nv=DangNhapController.layNguoiDungDangNhap(session,model);
+        if(nv==null)return org.springframework.http.ResponseEntity.status(401).build();
+        if(csrf.isBlank() || !java.util.Objects.equals(session.getAttribute("csrfQrDemo"),csrf))return org.springframework.http.ResponseEntity.status(403).build();
+        try {
+            qrDemoService.taoLaiTaiQuay(id,nv.getId(),maCu);
+            var gd=qrDemoService.layTaiQuay(id,nv.getId());
+            String url=qrDemoController.urlQuet(request,gd.get("ma_yeu_cau").toString());
+            return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                    .body(Map.of("ma",gd.get("ma_yeu_cau").toString(),"anh",qrDemoService.anhQr(url),"conLai","120"));
+        }catch(IllegalArgumentException ex){return org.springframework.http.ResponseEntity.badRequest().body(Map.of("error",ex.getMessage()));}
+        catch(org.springframework.dao.DataAccessException ex){return org.springframework.http.ResponseEntity.status(503).body(Map.of("error","Chưa tạo lại được mã QR. Vui lòng thử lại."));}
     }
 
     @PostMapping("/pos/don-cho/mo")

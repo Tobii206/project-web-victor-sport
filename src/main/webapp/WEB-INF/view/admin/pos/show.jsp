@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/css/victorsport.css?v=20261107-balanced">
     <link rel="stylesheet" href="/css/in-hoa-don.css?v=20261114-balanced-a4" media="print">
     <link rel="stylesheet" href="/css/pos-gio-hang.css?v=20261107-pos-payment">
-<link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><link rel="stylesheet" href="/css/admin-theme.css?v=20261112-jsp-3"></head>
+    <link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><link rel="stylesheet" href="/css/admin-theme.css?v=20261112-jsp-3"><link rel="stylesheet" href="/css/pos-qr-modal.css?v=20261119-1"><link rel="stylesheet" href="/css/chon-phieu-giam-gia.css?v=20261119-2"></head>
 <body class="admin-page">
 <div class="app-shell">
     <jsp:include page="/WEB-INF/view/admin/layout/sidebar.jsp"/>
@@ -211,8 +211,11 @@
                                 </c:choose>
                             </option>
                             <c:forEach items="${discountCoupons}" var="coupon">
-                                <option value="${coupon.id}" <c:if test="${selectedDiscountCouponId == coupon.id}">selected</c:if>>
-                                    ${coupon.maPhieuGiamGia} - ${coupon.tenPhieuGiamGia}
+                                <option value="${coupon.id}" data-code="<c:out value='${coupon.maPhieuGiamGia}'/>" data-title="<c:out value='${coupon.tenPhieuGiamGia}'/>"
+                                        data-value="${coupon.giaTriGiamGia}" data-percent="${coupon.loaiPhieuGiamGia}"
+                                        data-minimum="${coupon.hoaDonToiThieu}"
+                                        <c:if test="${selectedDiscountCouponId == coupon.id}">selected</c:if>>
+                                    <c:out value="${coupon.maPhieuGiamGia}"/> — <c:out value="${coupon.tenPhieuGiamGia}"/>
                                 </option>
                             </c:forEach>
                         </select>
@@ -253,6 +256,7 @@
                     </fieldset>
                     <fieldset class="pos-giao-hang" hidden>
                         <legend>Thông tin nhận hàng</legend>
+                        <c:if test="${not empty diaChiGiaoHangDaLuu}"><div class="field pos-giao-hang-wide"><label for="posDiaChiDaLuu">Địa chỉ đã lưu của khách</label><select class="select" id="posDiaChiDaLuu"><option value="">Nhập địa chỉ khác</option><c:forEach items="${diaChiGiaoHangDaLuu}" var="dc"><option data-tinh="<c:out value='${dc.thanh_pho}'/>" data-xa="<c:out value='${dc.phuong}'/>" data-dia-chi="<c:out value='${dc.dia_chi_cu_the}'/>" value="${dc.id}"><c:out value="${dc.ten_dia_chi}"/>${dc.mac_dinh ? ' · Mặc định' : ''} — <c:out value="${dc.dia_chi_day_du}"/></option></c:forEach></select><small class="muted">Có thể chọn bất kỳ địa chỉ nào đã lưu hoặc nhập địa chỉ nhận hàng khác.</small></div></c:if>
                         <div class="field"><label for="posTenNguoiNhan">Tên người nhận *</label><input class="input" id="posTenNguoiNhan" name="customerName" maxlength="100" value="<c:out value='${thongTinNhanHang.ten}'/>"></div>
                         <div class="field"><label for="posSdtNguoiNhan">Số điện thoại *</label><input class="input" id="posSdtNguoiNhan" name="customerPhone" type="tel" pattern="0[0-9]{9}" maxlength="10" value="<c:out value='${thongTinNhanHang.sdt}'/>"></div>
                         <div class="field"><label for="posTinhGhn">Tỉnh / Thành phố *</label><select class="select" id="posTinhGhn" name="tinh" data-ten-da-luu="<c:out value='${thongTinNhanHang.tenTinh}'/>"><option value="">Chọn tỉnh / thành phố</option></select></div>
@@ -265,11 +269,11 @@
                         <label for="paymentMethodId">Phương thức thanh toán</label>
                         <select class="select" id="paymentMethodId" name="paymentMethodId">
                             <c:forEach items="${paymentMethods}" var="method">
-                                <c:if test="${method.nhaCungCap != 'COD'}"><option value="${method.id}" data-tien-mat="${method.nhaCungCap == 'POS'}" ${paymentMethodIdDaChon == method.id ? 'selected' : ''}><c:out value="${method.tenPhuongThuc}"/></option></c:if>
+                                <c:if test="${method.nhaCungCap != 'COD'}"><option value="${method.id}" data-nha-cung-cap="<c:out value='${method.nhaCungCap}'/>" data-qr-tu-dong="${qrTaiQuayBat and (method.nhaCungCap == 'VietQR' or method.nhaCungCap == 'QR_DEMO')}" data-tien-mat="${method.nhaCungCap == 'POS'}" ${paymentMethodIdDaChon == method.id ? 'selected' : ''}><c:out value="${method.tenPhuongThuc}"/></option></c:if>
                             </c:forEach>
                         </select>
                     </div>
-                    <div class="field">
+                    <div class="field" id="posPaidField">
                         <label for="paidAmount" id="paidAmountLabel">Tiền khách đưa (đ) *</label>
                         <div class="pos-paid-entry">
                             <input class="input" type="number" id="paidAmount" name="paidAmount" min="0" max="9999999999999999.99" step="0.01" inputmode="decimal" autocomplete="off" value="<c:out value='${paidAmount}'/>" placeholder="Nhập số tiền đã nhận" aria-describedby="paidAmountHelp" required>
@@ -317,10 +321,27 @@
         </div>
     </form>
 </dialog>
+<c:if test="${not empty qrPos}">
+<dialog id="posQrDialog" class="pos-qr-dialog" aria-labelledby="posQrTitle">
+    <button type="button" class="pos-qr-close" id="posQrClose" aria-label="Thu gọn cửa sổ QR">×</button>
+    <div class="pos-qr-heading"><img src="/images/vnpay.svg" alt="VNPAY"><span>THANH TOÁN QR</span></div>
+    <h2 id="posQrTitle">Mời khách quét mã thanh toán</h2>
+    <p class="pos-qr-invoice">Hóa đơn <strong><c:out value="${qrPos.ma_hoa_don}"/></strong></p>
+    <div class="pos-qr-amount"><fmt:formatNumber value="${qrPos.so_tien}" maxFractionDigits="0"/> <small>đ</small></div>
+    <div class="pos-qr-countdown" id="posQrCountdown">Mã QR hết hạn sau <strong id="posQrClock">02:00</strong></div>
+    <div class="pos-qr-picture-frame"><img id="posQrPicture" src="<c:out value='${anhQrPos}'/>" alt="Mã QR thanh toán"></div>
+    <p class="pos-qr-status" id="posQrStatus" role="status" aria-live="polite">Dùng điện thoại quét QR và xác nhận thanh toán.</p>
+    <button type="button" class="button pos-qr-retry" id="posQrRetry" hidden>Tải lại mã QR</button>
+    <a class="button secondary pos-qr-invoice-link" id="posQrInvoice" data-in-hoa-don-vua-tao data-in-nhanh-hoa-don data-thong-bao="Đã thanh toán QR." href="/quan-ly/hoa-don/<c:out value='${qrPos.id}'/>" target="_blank" hidden>In / Xem hóa đơn</a>
+    <button type="button" class="pos-qr-reopen" id="posQrReopen" hidden>Mở cửa sổ quét QR</button>
+    <div id="posQrData" data-id="<c:out value='${qrPos.id}'/>" data-csrf="<c:out value='${sessionScope.csrfQrDemo}'/>" data-ma="<c:out value='${qrPos.ma_yeu_cau}'/>" data-trang-thai="<c:out value='${qrPos.trang_thai}'/>" data-con-lai="<c:out value='${qrPos.con_lai}'/>" data-het-han="${qrPos.het_han == true}"></div>
+</dialog>
+</c:if>
 <c:if test="${not empty loiThemKhachHang}">
     <script>document.getElementById('themKhachHang').showModal();</script>
 </c:if>
-<script src="/js/ban-hang-tai-quay.js?v=20261114-print-without-status"></script>
+<script src="/js/ban-hang-tai-quay.js?v=20261119-pos-qr-cancel-1"></script>
+<script src="/js/chon-phieu-giam-gia.js?v=20261119-2"></script>
 <%@ include file="/WEB-INF/view/client/layout/payment-confirm.jsp" %>
 </body>
 </html>

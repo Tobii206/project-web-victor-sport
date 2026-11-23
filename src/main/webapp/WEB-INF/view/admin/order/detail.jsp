@@ -10,7 +10,7 @@
     <title>Quản lý hóa đơn - Victor Sport</title>
     <link rel="stylesheet" href="/css/victorsport.css?v=20261107-balanced">
     <link rel="stylesheet" href="/css/chi-tiet-hoa-don.css?v=20261109-customer-dialog">
-<link rel="stylesheet" href="/css/in-hoa-don.css?v=20261114-balanced-a4"><link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><link rel="stylesheet" href="/css/admin-theme.css?v=20261112-jsp-3"><style>.invoice-history-actor{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0 2px;font-size:12px;color:#526b88;line-height:1.6}.invoice-history-role{background:#eef3f9;border:1px solid #dfe7f1;border-radius:6px;padding:2px 8px;font-weight:600;white-space:nowrap}</style></head>
+<link rel="stylesheet" href="/css/in-hoa-don.css?v=20261114-balanced-a4"><link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><link rel="stylesheet" href="/css/admin-theme.css?v=20261112-jsp-3"><style>.invoice-bottom>.invoice-history{min-width:0;padding:0}.invoice-history-collapse{overflow:visible}.invoice-history-scroll{box-sizing:border-box;max-height:320px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px 14px 8px 5px}.invoice-history-scroll:focus-visible{outline:2px solid #e86620;outline-offset:-2px}.invoice-history-collapse>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none;padding:12px 14px;border:1px solid #e2e9f3;border-radius:12px;background:#f7f9fc;color:#142d50}.invoice-history-collapse>summary::-webkit-details-marker{display:none}.invoice-history-collapse>summary h3{margin:0}.invoice-history-collapse>summary:focus-visible{outline:2px solid #e86620;outline-offset:3px}.invoice-history-chevron{flex-shrink:0;transition:transform .2s ease}.invoice-history-collapse[open]>summary .invoice-history-chevron{transform:rotate(180deg)}.invoice-history-collapse[open]>summary{margin-bottom:22px}@media(prefers-reduced-motion:reduce){.invoice-history-chevron{transition:none}}.invoice-history-actor{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0 2px;font-size:12px;color:#526b88;line-height:1.6}.invoice-history-role{background:#eef3f9;border:1px solid #dfe7f1;border-radius:6px;padding:2px 8px;font-weight:600;white-space:nowrap}</style></head>
 <body class="admin-page">
 <div class="app-shell">
     <jsp:include page="/WEB-INF/view/admin/layout/sidebar.jsp"/>
@@ -66,7 +66,7 @@
                     <c:if test="${currentUser.xuLyDonHang and (hoaDon.loai_don == 1 or hoaDon.loai_don == 2) and hoaDon.trang_thai_hien_tai == 3}">
                         <form method="post" action="/quan-ly/hoa-don/${hoaDon.id}/gui-hang" data-vs-confirm="Xác nhận bàn giao hàng cho shipper? Hệ thống sẽ tự tạo mã vận đơn GHN cho đơn giao qua GHN." data-vs-title="Xác nhận gửi hàng"><button class="button" type="submit">Gửi hàng</button></form>
                     </c:if>
-                    <c:if test="${currentUser.xuLyDonHang and (hoaDon.loai_don == 1 or hoaDon.loai_don == 2) and hoaDon.trang_thai_hien_tai == 1}">
+                    <c:if test="${currentUser.xuLyDonHang and (hoaDon.loai_don == 0 or hoaDon.loai_don == 1 or hoaDon.loai_don == 2) and hoaDon.trang_thai_hien_tai == 1 and not hoaDon.da_thanh_toan}">
                         <form class="invoice-actions" method="post" action="/quan-ly/hoa-don/${hoaDon.id}/huy" data-xac-nhan-thanh-toan data-ma-hoa-don="<c:out value='${hoaDon.ma_hoa_don}'/>" data-tong-tien="${hoaDon.tong_tien_sau_giam}" data-tieu-de="Hủy hóa đơn" data-nhan-xac-nhan="Hủy hóa đơn" data-nhan-phuong-thuc="Trạng thái" data-phuong-thuc="Đã hủy" data-noi-dung="Bạn có chắc muốn hủy hóa đơn này? Số lượng sản phẩm sẽ được hoàn lại tồn kho.">
                             <button class="button danger" type="submit">Hủy hóa đơn</button>
                         </form>
@@ -150,7 +150,7 @@
                             <p class="invoice-no-print"><strong>Trạng thái:</strong> <c:out value="${hoaDon.ten_trang_thai}"/></p>
                         </div>
                     </div>
-                    <p class="invoice-note"><strong>Ghi chú:</strong> <c:out value="${hoaDon.ghi_chu}" default="Không có"/></p>
+                    <c:if test="${not empty hoaDon.ghi_chu and hoaDon.ghi_chu != 'Chờ thanh toán QR'}"><p class="invoice-note"><strong>Ghi chú:</strong> <c:out value="${hoaDon.ghi_chu}"/></p></c:if>
                     <c:if test="${hoaDon.trang_thai_hien_tai == 0 and hoaDon.id_nhan_vien == currentUser.id}">
                         <form method="post" action="/pos/don-cho/mo" class="invoice-no-print">
                             <input type="hidden" name="idDonCho" value="${hoaDon.id}">
@@ -223,11 +223,15 @@
                     </c:if>
                     <div class="invoice-bottom">
                     <section class="invoice-history">
-                        <h3>Lịch sử đơn hàng</h3>
+                        <details class="invoice-history-collapse">
+                        <summary><h3>Lịch sử đơn hàng</h3><svg class="invoice-history-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                        <div class="invoice-history-scroll" tabindex="0" role="region" aria-label="Chi tiết lịch sử đơn hàng">
                         <ol>
                             <c:forEach items="${lichSu}" var="buoc"><li><strong><fmt:formatDate value="${buoc.thoi_gian}" pattern="dd/MM/yyyy HH:mm"/></strong><p><c:out value="${buoc.ghi_chu}"/></p><c:if test="${not empty buoc.id_yeu_cau and currentUser.xuLyDonHang}"><a href="/quan-ly/tra-hang/${buoc.id_yeu_cau}" style="font-size:12px;color:#b56228">Xem yêu cầu <c:out value="${buoc.ma_yeu_cau}"/> →</a></c:if><div class="invoice-history-actor"><span class="invoice-history-role"><c:out value="${buoc.vai_tro_thao_tac}" default="Chưa ghi nhận"/></span><span><c:out value="${buoc.nguoi_thao_tac}" default="Chưa ghi nhận người thực hiện"/><c:if test="${not empty buoc.ma_nguoi_thao_tac}"> · <c:out value="${buoc.ma_nguoi_thao_tac}"/></c:if></span></div></li></c:forEach>
                         </ol>
                         <c:if test="${empty lichSu}"><p class="muted">Chưa có lịch sử đơn hàng.</p></c:if>
+                        </div>
+                        </details>
                     </section>
                     <div class="summary invoice-total">
                         <h3>Thanh toán</h3>
@@ -245,6 +249,22 @@
     </div>
 </div>
 <%@ include file="/WEB-INF/view/client/layout/payment-confirm.jsp" %>
+<script>
+(function(){
+ var details=document.querySelector('.invoice-history-collapse');if(!details)return;
+ var scroll=details.querySelector('.invoice-history-scroll'),payment=details.closest('.invoice-bottom').querySelector('.invoice-total');
+ function sizeHistory(){
+  if(!details.isConnected)return;
+  var summary=details.querySelector('summary');
+  var height=window.matchMedia('(min-width:1101px)').matches
+   ? Math.max(120,payment.getBoundingClientRect().height-summary.getBoundingClientRect().height-22) : 320;
+  scroll.style.maxHeight=Math.floor(height)+'px';
+ }
+ details.addEventListener('toggle',sizeHistory);
+ if(window.ResizeObserver){var observer=new ResizeObserver(sizeHistory);observer.observe(payment);observer.observe(details.querySelector('summary'));}
+ sizeHistory();
+}());
+</script>
 <script src="/js/in-hoa-don.js?v=20261109-customer-dialog"></script>
 </body>
 </html>

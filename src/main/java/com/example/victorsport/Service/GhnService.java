@@ -53,21 +53,30 @@ public class GhnService {
                 throw new IllegalStateException("GHN chưa trả về kết quả hợp lệ. Vui lòng kiểm tra cấu hình thử nghiệm và địa chỉ.");
             return response.get("data");
         } catch (org.springframework.web.client.RestClientResponseException e) {
-            String maLoi="UNKNOWN";
+            String maLoi="UNKNOWN",noiDung=e.getResponseBodyAsString(),chiTiet="";
             var khop=java.util.regex.Pattern.compile("\"code_message\"\\s*:\"?\\s*\"([A-Z0-9_]{1,80})\"").matcher(e.getResponseBodyAsString());
             if(khop.find()) maLoi=khop.group(1);
+            var thongDiep=java.util.regex.Pattern.compile("\"message\"\\s*:\\s*\"([^\"\\r\\n]{1,240})\"").matcher(noiDung);
+            if(thongDiep.find()) chiTiet=thongDiep.group(1).replaceAll("[\\p{Cntrl}]", "").trim();
             log.warn("GHN {}: HTTP {}, code {}",duongDan,e.getStatusCode().value(),maLoi);
-            if(e.getResponseBodyAsString().contains("FROM_ADDRESS_CONVERT_FAIL"))
+            if(noiDung.contains("FROM_ADDRESS_CONVERT_FAIL"))
                 throw new IllegalStateException("Địa chỉ kho gửi chưa hợp lệ trên GHN. Vui lòng liên hệ cửa hàng.");
-            if(e.getResponseBodyAsString().contains("TO_ADDRESS_CONFLICT"))
+            if(noiDung.contains("TO_ADDRESS_CONFLICT"))
                 throw new IllegalStateException("GHN báo số nhà hoặc tên đường không khớp với phường/xã đã chọn. Vui lòng kiểm tra địa chỉ chi tiết và phường/xã.");
-            if(e.getResponseBodyAsString().contains("TO_ADDRESS_CONVERT_FAIL"))
+            if(noiDung.contains("TO_ADDRESS_CONVERT_FAIL") || maLoi.equals("WARD_IS_INVALID"))
                 throw new IllegalStateException("Địa chỉ nhận chưa khớp danh mục GHN. Vui lòng chọn lại tỉnh và phường/xã.");
             if(e.getStatusCode().value()==401 || e.getStatusCode().value()==403)
                 throw new IllegalStateException("GHN chưa chấp nhận thông tin cửa hàng. Vui lòng liên hệ cửa hàng để kiểm tra kết nối.");
             if(maLoi.equals("ROUTE_NOT_FOUND_SERVICE") || maLoi.equals("SERVICE_NOT_FOUND_CONFIG_FEE"))
                 throw new IllegalStateException("GHN chưa hỗ trợ dịch vụ cho tuyến giao hàng này. Vui lòng liên hệ cửa hàng.");
-            throw new IllegalStateException("GHN chưa chấp nhận thông tin giao hàng. Vui lòng kiểm tra tỉnh/phường và thử lại.");
+            if(maLoi.equals("PHONE_INVALID"))
+                throw new IllegalStateException("GHN từ chối số điện thoại người nhận hoặc cửa hàng. Vui lòng kiểm tra lại số điện thoại.");
+            if(maLoi.equals("USER_ERR_COMMON"))
+                throw new IllegalStateException("GHN từ chối một trường trong thông tin đơn hàng"+
+                        (chiTiet.isBlank()?".":": "+chiTiet+".")+" Vui lòng kiểm tra dữ liệu đơn và thử lại.");
+            throw new IllegalStateException("GHN từ chối yêu cầu tạo vận đơn"+
+                    (maLoi.equals("UNKNOWN")?".":" (mã "+maLoi+").")+
+                    (chiTiet.isBlank()?"":" "+chiTiet));
         } catch (RestClientException e) {
             // Chỉ ghi loại lỗi, không in Token, header, dữ liệu khách hoặc response.
             log.warn("GHN {}: {}",duongDan,e.getClass().getSimpleName());

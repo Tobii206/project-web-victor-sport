@@ -29,6 +29,10 @@ public class HoaDonController {
                                   @RequestParam(defaultValue="") String loaiDon,
                                   @RequestParam(defaultValue="") String thanhToan,
                                   @RequestParam(defaultValue="1") int trang,
+                                  @RequestParam(defaultValue="") String phuongThuc,
+                                  @RequestParam(required=false) java.math.BigDecimal tienTu,
+                                  @RequestParam(required=false) java.math.BigDecimal tienDen,
+                                  @RequestParam(defaultValue="") String hoanTien,
                                   @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate tuNgay,
                                   @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso=org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate denNgay,
                                   HttpSession phienDangNhap, Model model) {
@@ -38,10 +42,12 @@ public class HoaDonController {
         model.addAttribute("activeMenu", "hoa-don");
         model.addAttribute("tuKhoa", tuKhoa);
         model.addAttribute("trangThai",trangThai);model.addAttribute("loaiDon",loaiDon);model.addAttribute("thanhToan",thanhToan);
+        model.addAttribute("phuongThuc",phuongThuc);model.addAttribute("tienTu",tienTu);
+        model.addAttribute("tienDen",tienDen);model.addAttribute("hoanTien",hoanTien);
         model.addAttribute("tuNgay",tuNgay);model.addAttribute("denNgay",denNgay);
         model.addAllAttributes(Map.of("danhSachHoaDon",java.util.List.of(),"trang",1,"soTrang",1,"tongHoaDon",0,
                 "tuDong",0,"denDong",0,"trangBatDau",1,"trangKetThuc",1));
-        try {model.addAllAttributes(hoaDonService.layTrangHoaDon(tuKhoa,trangThai,loaiDon,thanhToan,tuNgay,denNgay,trang));}
+        try {model.addAllAttributes(hoaDonService.layTrangHoaDon(tuKhoa,trangThai,loaiDon,thanhToan,tuNgay,denNgay,trang,phuongThuc,tienTu,tienDen,hoanTien));}
         catch(IllegalArgumentException ex) {model.addAttribute("error",ex.getMessage());model.addAttribute("danhSachHoaDon",java.util.List.of());}
         catch(DataAccessException ex) {model.addAttribute("error","Chưa tải được hóa đơn. Vui lòng thử lại.");model.addAttribute("danhSachHoaDon",java.util.List.of());}
         return "admin/order/show";

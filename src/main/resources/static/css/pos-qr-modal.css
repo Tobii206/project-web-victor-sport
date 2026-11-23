@@ -1,0 +1,18 @@
+.pos-qr-dialog{width:min(460px,calc(100vw - 32px));max-width:none;max-height:min(94vh,860px);overflow:auto;border:1px solid #dce5ef;border-radius:22px;padding:30px;background:#fff;color:#172b46;box-shadow:0 24px 90px #12294455;text-align:center}
+.pos-qr-dialog::backdrop{background:#10233bb3;backdrop-filter:blur(4px)}
+.pos-qr-close{position:absolute;right:16px;top:14px;width:38px;height:38px;border:0;border-radius:50%;background:#f0f4f9;color:#52677f;font-size:25px;cursor:pointer}
+.pos-qr-heading{display:flex;justify-content:center;align-items:center;gap:10px;margin:2px 0 16px;color:#75869c;font-size:11px;font-weight:700;letter-spacing:1.2px}
+.pos-qr-heading img{width:80px;height:25px;object-fit:contain}
+.pos-qr-dialog h2{margin:0;font-size:21px;color:#142d50}
+.pos-qr-invoice{margin:6px 0 0;color:#74849a;font-size:13px}.pos-qr-invoice strong{color:#203c60}
+.pos-qr-amount{margin:10px 0 12px;color:#f36d22;font-size:30px;font-weight:800;letter-spacing:-.5px}.pos-qr-amount small{font-size:17px}
+.pos-qr-countdown{display:inline-flex;gap:8px;align-items:center;margin:0 auto 12px;padding:7px 12px;border:1px solid #ffe3cd;border-radius:9px;background:#fff8f1;color:#8f6547;font-size:12px}
+.pos-qr-countdown strong{font-variant-numeric:tabular-nums;color:#d56824;font-size:15px;letter-spacing:1px}
+.pos-qr-countdown.urgent{background:#fff1ee;border-color:#f5c9c1}.pos-qr-countdown.urgent strong{color:#c9503e}
+.pos-qr-picture-frame{width:228px;height:228px;margin:0 auto 10px;padding:10px;border:1px solid #e3eaf2;border-radius:16px;background:#fff}
+.pos-qr-picture-frame img{display:block;width:100%;height:100%;object-fit:contain}
+.pos-qr-status{min-height:24px;margin:8px 0 16px;color:#708198;font-size:13px}
+.pos-qr-dialog .pos-qr-retry,.pos-qr-dialog .pos-qr-invoice-link{display:block;width:100%;margin:8px 0 0;text-align:center}
+.pos-qr-dialog .pos-qr-retry{background:#f47724;border-color:#f47724;color:#fff}
+.pos-qr-reopen{position:fixed;right:24px;bottom:24px;z-index:900;border:0;border-radius:12px;background:#193c60;color:#fff;padding:13px 18px;font:600 14px/1.4 'Be Vietnam Pro',sans-serif;box-shadow:0 8px 28px #10233b35;cursor:pointer}
+@media(max-width:520px){.pos-qr-dialog{padding:25px 20px;border-radius:18px}.pos-qr-dialog h2{font-size:18px}.pos-qr-amount{font-size:27px}.pos-qr-picture-frame{width:210px;height:210px}}

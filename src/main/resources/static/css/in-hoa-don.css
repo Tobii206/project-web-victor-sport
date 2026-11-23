@@ -66,4 +66,35 @@
     .order-detail-page p {margin:5px 0!important;}
     .order-detail-page .don-hang-item {padding:8px 0!important;}
     a {color:inherit!important;text-decoration:none!important;}
+    /* Bản in đơn online chỉ giữ nội dung hóa đơn, không in phần điều hướng và timeline. */
+    .announcement,.order-detail-store>.store-header,.order-detail-page>.account-back,
+    .order-detail-page .invoice-no-print,.order-detail-page .online-success,
+    .order-detail-page .account-error,.order-detail-page dialog {display:none!important;}
+    .order-detail-store {background:#fff!important;color:#172b4d!important;}
+    .order-detail-page {box-sizing:border-box!important;width:100%!important;max-width:none!important;
+        margin:0!important;padding:0!important;color:#172b4d!important;font-size:10pt!important;}
+    .order-detail-page .invoice-print-brand {margin:0 0 18px!important;padding:0 0 12px!important;
+        border-bottom:1px solid #cbd5e1!important;}
+    .order-detail-page .order-summary {margin:0 0 16px!important;padding:0 0 14px!important;
+        border:0!important;border-bottom:1px solid #dbe3ed!important;border-radius:0!important;box-shadow:none!important;}
+    .order-detail-page .order-summary h1 {margin:0 0 5px!important;font-size:22pt!important;color:#17365d!important;}
+    .order-detail-page .order-summary .eyebrow {margin:0 0 4px!important;font-size:9pt!important;letter-spacing:1.1px!important;color:#64748b!important;}
+    .order-detail-page .order-meta {margin-top:8px!important;}
+    .order-detail-page .don-hang-columns {display:grid!important;grid-template-columns:1fr 1fr!important;
+        align-items:stretch!important;gap:14px!important;margin:14px 0!important;}
+    .order-detail-page .don-hang-columns>.account-card {box-sizing:border-box!important;min-width:0!important;
+        margin:0!important;padding:14px 16px!important;border:1px solid #dbe3ed!important;
+        border-radius:10px!important;break-inside:avoid!important;}
+    .order-detail-page .don-hang-columns h2,.order-detail-page .account-card h2 {margin:0 0 10px!important;
+        padding-bottom:8px!important;border-bottom:1px solid #e5ebf2!important;font-size:11pt!important;color:#17365d!important;}
+    .order-detail-page .don-hang-columns p {margin:7px 0!important;line-height:1.45!important;}
+    .order-detail-page>.account-card:not(.invoice-no-print) {margin:14px 0!important;padding:14px 16px!important;
+        border:1px solid #dbe3ed!important;border-radius:10px!important;box-shadow:none!important;break-inside:avoid!important;}
+    .order-detail-page .don-hang-item {display:flex!important;justify-content:space-between!important;align-items:flex-start!important;
+        gap:16px!important;padding:10px 0!important;border-bottom:1px solid #e8edf3!important;}
+    .order-detail-page .don-hang-item:last-child {border-bottom:0!important;}
+    .order-detail-page .don-hang-item p {margin:4px 0!important;line-height:1.4!important;}
+    .order-detail-page .don-hang-item>strong {white-space:nowrap!important;color:#17365d!important;}
+    .order-detail-page .online-price {font-size:14pt!important;color:#e86620!important;}
+    .order-detail-page .order-refund-total {color:#17785d!important;}
 }

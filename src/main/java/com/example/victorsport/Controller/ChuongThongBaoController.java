@@ -27,7 +27,8 @@ public class ChuongThongBaoController {
             if(!(session.getAttribute("nguoiDungDangNhap") instanceof NguoiDungDangNhap user))
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
             var moi=quyen.layQuyen(user.getId());
-            if(moi==null || "admin".equals(kenh) && !moi.isQuanLy()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            if(moi==null || "admin".equals(kenh) && !moi.isQuanLy()
+                    || "noi-bo".equals(kenh) && !moi.isXuLyDonHang()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             return moi.getId();
         }
         if(!"khach".equals(kenh)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -46,7 +47,7 @@ public class ChuongThongBaoController {
             if(session.getAttribute("csrfChuong")==null) session.setAttribute("csrfChuong",UUID.randomUUID().toString());
             csrf=(String)session.getAttribute("csrfChuong");
         }
-        var ketQua=new HashMap<>(service.danhSach("admin".equals(kenh),id));ketQua.put("csrf",csrf);
+        var ketQua=new HashMap<>(service.danhSach(kenh.equals("admin")||kenh.equals("noi-bo"),id));ketQua.put("csrf",csrf);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ketQua);
     }
     @GetMapping(value="/truc-tuyen",produces=MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -65,11 +66,11 @@ public class ChuongThongBaoController {
         int chu=chu(session,kenh);
         if(csrf==null || !csrf.equals(session.getAttribute("csrfChuong"))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         if(id<=0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        service.danhDau("admin".equals(kenh),chu,id,tatCa);
+        service.danhDau(kenh.equals("admin")||kenh.equals("noi-bo"),chu,id,tatCa);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
     private void kiemTraKenhChuong(String kenh) {
-        if(!"admin".equals(kenh) && !"khach".equals(kenh)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        if(!"admin".equals(kenh) && !"noi-bo".equals(kenh) && !"khach".equals(kenh)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     }
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<?> loiDuLieu() {

@@ -24,9 +24,8 @@
                 data.danhSach.forEach(function (dong) {
                     maxId = Math.max(maxId, Number(dong.id));
                     var a = document.createElement('a');a.className = 'vs-bell-item' + (dong.da_doc ? '' : ' unread');
-                    var prefix = box.dataset.kenh === 'admin' ? '/quan-ly/hoa-don/' : '/don-hang/';
-                    a.href = prefix + Number(dong.id_hoa_don);
-                    var title = document.createElement('strong');title.textContent = dong.ma_hoa_don + ' · ' + (trangThai[dong.trang_thai] || 'Cập nhật đơn hàng');
+                    a.href = dong.duong_dan || ((box.dataset.kenh === 'admin' || box.dataset.kenh === 'noi-bo' ? '/quan-ly/hoa-don/' : '/don-hang/') + Number(dong.id_hoa_don));
+                    var title = document.createElement('strong');title.textContent = dong.tieu_de || (dong.ma_hoa_don + ' · ' + (trangThai[dong.trang_thai] || 'Cập nhật đơn hàng'));
                     var text = document.createElement('p');text.textContent = dong.ghi_chu || 'Xem chi tiết đơn hàng.';
                     var time = document.createElement('time');time.textContent = dong.thoi_gian ? dong.thoi_gian.replace('T', ' ') : '';
                     a.append(title, text, time);
