@@ -17,6 +17,7 @@ import java.util.Map;
 
 @Controller
 public class HoaDonController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(HoaDonController.class);
     private final HoaDonService hoaDonService;
 
     public HoaDonController(HoaDonService hoaDonService) {
@@ -67,7 +68,15 @@ public class HoaDonController {
         model.addAttribute("activeMenu", "hoa-don");
         model.addAttribute("hoaDon", hoaDon);
         model.addAttribute("danhSachSanPham", hoaDonService.laySanPhamTrongHoaDon(id));
+        model.addAttribute("sanPhamDaDoi", hoaDonService.laySanPhamDaDoi(id));
         model.addAttribute("lichSu", hoaDonService.layLichSu(id));
+        boolean coTheSua=hoaDonService.coTheSuaSanPhamDonChuaThanhToan(id,null);
+        model.addAttribute("coTheSuaSanPhamDon",coTheSua);
+        if(coTheSua) {
+            var bienThe=hoaDonService.layMauCoTheChonSuaDon();
+            model.addAttribute("mauCoTheChonSua",bienThe);
+            model.addAttribute("sanPhamCoTheChonSua",hoaDonService.nhomSanPhamCoTheChonSuaDon(bienThe));
+        }
         return "admin/order/detail";
     }
 
@@ -137,6 +146,22 @@ public class HoaDonController {
             flash.addFlashAttribute("error", "Chưa cập nhật được số lượng. Vui lòng tải lại hóa đơn.");
         }
         return "redirect:/quan-ly/hoa-don/" + id;
+    }
+
+    @PostMapping("/quan-ly/hoa-don/{id}/san-pham")
+    public String suaSanPham(@PathVariable int id,@RequestParam("idDong") java.util.List<Integer> dongIds,
+                             @RequestParam("idMau") java.util.List<Integer> mauIds,
+                             @RequestParam("soLuong") java.util.List<Integer> soLuongs,
+                             HttpSession session,Model model,RedirectAttributes flash) {
+        var user=DangNhapController.layNguoiDungDangNhap(session,model);
+        if(user==null) return "redirect:/login";
+        if(!user.isXuLyDonHang()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        try {
+            hoaDonService.suaSanPhamDonChuaThanhToan(id,null,user.getId(),dongIds,mauIds,soLuongs);
+            flash.addFlashAttribute("success","Đã cập nhật sản phẩm, size/màu và số lượng. Mã thanh toán cũ đã được làm mới.");
+        } catch(IllegalArgumentException | IllegalStateException e) { flash.addFlashAttribute("error",e.getMessage()); }
+        catch(DataAccessException e) { log.error("Không sửa được sản phẩm hóa đơn {}", id, e); flash.addFlashAttribute("error","Chưa cập nhật được sản phẩm. Vui lòng tải lại đơn hàng."); }
+        return "redirect:/quan-ly/hoa-don/"+id;
     }
 
     @PostMapping("/quan-ly/hoa-don/{id}/chuan-bi")

@@ -76,6 +76,16 @@ class JspViewsTests {
                 }
                 if("order-detail".equals(mau)) {
                     var hd=new java.util.HashMap<String,Object>();hd.put("id",112);hd.put("loai_don",1);hd.put("ma_hoa_don","HD00112");hd.put("ten_khach_hang","Khách kiểm tra");hd.put("so_dien_thoai_khach_hang","0900000000");hd.put("dia_chi_khach_hang","Cầu Giấy, Hà Nội");hd.put("trang_thai_hien_tai",5);hd.put("ten_trang_thai","Đã nhận hàng");hd.put("ngay_tao",java.sql.Timestamp.valueOf("2026-11-14 14:24:00"));hd.put("vanDonGhn",java.util.Map.of("ma_van_don","LYU76G"));hd.put("da_thanh_toan",true);hd.put("qr_demo",true);hd.put("phuong_thuc","QR");hd.put("tong_tien",2190000);hd.put("tong_tien_giam",0);hd.put("phi_van_chuyen",2900);hd.put("tong_tien_sau_giam",2192900);request.setAttribute("don",hd);
+                    var line=new java.util.HashMap<String,Object>();line.put("id_dong",21);line.put("id_chi_tiet_san_pham",501);line.put("id_san_pham",7);line.put("ten_san_pham","Giày kiểm thử");line.put("ten_mau_sac","Đen");line.put("ten_gioi_tinh","Unisex");line.put("ten_kich_thuoc","Size 40");line.put("so_luong",1);line.put("don_gia",new java.math.BigDecimal("1200000"));line.put("thanh_tien",new java.math.BigDecimal("1200000"));
+                    var exchanged=new java.util.HashMap<String,Object>();exchanged.put("ma_yeu_cau","DH000021");exchanged.put("ngay_doi",java.sql.Timestamp.valueOf("2026-11-14 15:00:00"));exchanged.put("ten_san_pham","Giày kiểm thử");exchanged.put("mau_cu","Trắng");exchanged.put("size_cu","Size 40");exchanged.put("mau_moi","Đen");exchanged.put("size_moi","Size 41");exchanged.put("so_luong",1);exchanged.put("anh_dai_dien","/images/giay-mac-dinh.svg");
+                    var variant=new java.util.HashMap<String,Object>();variant.put("id",501);variant.put("id_san_pham",7);variant.put("ten_san_pham","Giày kiểm thử");variant.put("ten_gioi_tinh","Unisex");variant.put("ten_mau_sac","Đen");variant.put("ten_kich_thuoc","Size 40");variant.put("so_luong",4);variant.put("gia_sau_giam",new java.math.BigDecimal("1200000"));variant.put("anh_dai_dien","/images/giay-mac-dinh.svg");
+                    request.setAttribute("sanPham",java.util.List.of(line));request.setAttribute("sanPhamDaDoi",java.util.List.of(exchanged));request.setAttribute("lichSu",java.util.List.of());request.setAttribute("coTheSuaSanPhamDon",true);
+                    request.setAttribute("mauCoTheChonSua",java.util.List.of(variant));request.setAttribute("sanPhamCoTheChonSua",java.util.List.of(java.util.Map.of("id",7,"ten_san_pham","Giày kiểm thử","anh_dai_dien","/images/giay-mac-dinh.svg")));
+                }
+                if("admin-order-detail".equals(mau)||"employee-order-detail".equals(mau)) {
+                    var hd=new java.util.HashMap<String,Object>();hd.put("id",112);hd.put("ma_hoa_don","HD00112");hd.put("ten_khach_hang","Khách kiểm tra");hd.put("trang_thai_hien_tai",5);hd.put("ten_trang_thai","Đã nhận hàng");hd.put("da_thanh_toan",true);hd.put("phuong_thuc","QR");hd.put("tong_tien_sau_giam",2192900);request.setAttribute("hoaDon",hd);
+                    var changed=new java.util.HashMap<String,Object>();changed.put("ma_yeu_cau","DH000021");changed.put("ngay_doi",java.sql.Timestamp.valueOf("2026-11-14 15:00:00"));changed.put("ten_san_pham","Giày kiểm thử");changed.put("mau_cu","Trắng");changed.put("size_cu","Size 40");changed.put("mau_moi","Đen");changed.put("size_moi","Size 41");changed.put("so_luong",1);changed.put("anh_dai_dien","/images/giay-mac-dinh.svg");
+                    request.setAttribute("sanPhamDaDoi",java.util.List.of(changed));request.setAttribute("danhSachSanPham",java.util.List.of());request.setAttribute("lichSu",java.util.List.of());request.setAttribute("currentUser",java.util.Map.of("id",2,"hoTen","Nhân viên kiểm tra","quanLy","admin-order-detail".equals(mau),"xuLyDonHang",true));request.setAttribute("activeMenu","hoa-don");request.setAttribute("coTheSuaSanPhamDon",false);
                 }
                 if("invoice-list".equals(mau)) {
                     request.setAttribute("phuongThuc","qr");request.setAttribute("tienTu",java.math.BigDecimal.ZERO);
@@ -129,6 +139,33 @@ class JspViewsTests {
             var order=client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+tomcat.getConnector().getLocalPort()
                     +"/kiem-tra-jsp?page=/WEB-INF/view/client/order/detail.jsp&duLieuMau=order-detail")).GET().build(),HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
             assertTrue(order.statusCode()==200,order.body());
+            assertTrue(order.body().contains("/js/chinh-sua-don-hang.js"), "Trang sửa đơn phải nạp script xử lý thao tác sản phẩm.");
+            assertTrue(order.body().contains("data-add-order-row"), "Trang sửa đơn phải có nút thêm sản phẩm.");
+            assertTrue(order.body().contains("data-order-product-dialog") && order.body().contains("data-dialog-product-image"),
+                    "Nút thêm sản phẩm phải mở cửa sổ chọn có ảnh xem trước.");
+            assertTrue(order.body().contains("Sản phẩm đã đổi") && order.body().contains("Đổi thành công")
+                    && order.body().contains("DH000021") && order.body().contains("Size 41"),
+                    "Chi tiết đơn hàng phải hiện sản phẩm đã đổi thành công và phiên bản mới.");
+            for(String vaiTro:java.util.List.of("admin","employee")) {
+                var invoice=client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+tomcat.getConnector().getLocalPort()
+                        +"/kiem-tra-jsp?page=/WEB-INF/view/admin/order/detail.jsp&duLieuMau="+vaiTro+"-order-detail")).GET().build(),HttpResponse.BodyHandlers.ofString(java.nio.charset.StandardCharsets.UTF_8));
+                assertTrue(invoice.statusCode()==200,invoice.body());
+                assertTrue(invoice.body().contains("Sản phẩm đã đổi") && invoice.body().contains("DH000021")
+                        && invoice.body().contains("Size 41"),"Chi tiết hóa đơn "+vaiTro+" phải hiện sản phẩm đã đổi thành công.");
+            }
+            String orderEditorScript=Files.readString(Path.of("src/main/resources/static/js/chinh-sua-don-hang.js"));
+            assertTrue(orderEditorScript.contains("document.addEventListener('click'")
+                    && orderEditorScript.contains("[data-close-order-dialog]")
+                    && orderEditorScript.contains("closeDialog.close()")
+                    && orderEditorScript.contains("[data-confirm-add-product]")
+                    && orderEditorScript.contains("function appendSelectedProduct(dialog)")
+                    && orderEditorScript.contains("rows.appendChild(row)")
+                    && orderEditorScript.contains("dialog.showModal()")
+                    && orderEditorScript.contains("document.addEventListener('change'")
+                    && orderEditorScript.contains("function updateProductPicker(dialog, resetVariant)")
+                    && orderEditorScript.contains("dialog.addEventListener('beforetoggle'")
+                    && orderEditorScript.contains("data-confirm-add-product"),
+                    "Nút thêm phải mở cửa sổ và chỉ thêm dòng sau khi xác nhận lựa chọn.");
             Files.createDirectories(Path.of("target/order-detail-preview"));Files.writeString(Path.of("target/order-detail-preview/index.html"),order.body());
             for(String page:java.util.List.of("promotion/show.jsp","promotion/update.jsp","voucher/show.jsp","voucher/update.jsp")) {
                 var read=client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+tomcat.getConnector().getLocalPort()

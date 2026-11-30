@@ -85,3 +85,54 @@ GO
 IF COL_LENGTH('chi_tiet_tra_hang','duoc_duyet') IS NULL
     ALTER TABLE chi_tiet_tra_hang ADD duoc_duyet BIT NOT NULL CONSTRAINT DF_ctth_duyet DEFAULT 1;
 GO
+IF OBJECT_ID('yeu_cau_doi_hang','U') IS NULL
+BEGIN
+    CREATE TABLE yeu_cau_doi_hang (
+        id INT IDENTITY PRIMARY KEY,
+        ma_yeu_cau AS 'DH'+RIGHT('000000'+CAST(id AS VARCHAR(10)),6) PERSISTED,
+        ma_tao VARCHAR(36) NOT NULL UNIQUE,
+        id_hoa_don INT NOT NULL REFERENCES hoa_don(id),
+        trang_thai VARCHAR(24) NOT NULL DEFAULT 'CHO_XAC_NHAN',
+        ly_do NVARCHAR(100) NOT NULL, ghi_chu NVARCHAR(1000),
+        hinh_thuc_tra VARCHAR(20) NOT NULL,
+        hang_van_chuyen NVARCHAR(100), ma_van_don VARCHAR(100),
+        ngay_tao DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        ngay_cap_nhat DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        nguoi_tao_khach INT REFERENCES khach_hang(id), nguoi_tao_nv INT REFERENCES nhan_vien(id),
+        CONSTRAINT CK_dh_trang_thai CHECK(trang_thai IN ('CHO_XAC_NHAN','DA_XAC_NHAN','DANG_GUI_HANG','DA_NHAN_HANG','DA_DOI_HANG','TU_CHOI','DA_HUY')),
+        CONSTRAINT CK_dh_ly_do CHECK(ly_do IN (N'Sai size',N'Sai màu')),
+        CONSTRAINT CK_dh_hinh_thuc CHECK(hinh_thuc_tra IN ('GUI_HANG','TAI_CUA_HANG'))
+    );
+    CREATE INDEX IX_dh_hoa_don ON yeu_cau_doi_hang(id_hoa_don,id);
+    CREATE INDEX IX_dh_trang_thai ON yeu_cau_doi_hang(trang_thai,ngay_tao);
+END;
+GO
+IF OBJECT_ID('chi_tiet_doi_hang','U') IS NULL
+BEGIN
+    CREATE TABLE chi_tiet_doi_hang (
+        id INT IDENTITY PRIMARY KEY,
+        id_yeu_cau INT NOT NULL REFERENCES yeu_cau_doi_hang(id),
+        id_hoa_don_chi_tiet INT NOT NULL REFERENCES hoa_don_chi_tiet(id),
+        id_chi_tiet_san_pham_moi INT NOT NULL REFERENCES chi_tiet_san_pham(id),
+        so_luong INT NOT NULL CHECK(so_luong>0),
+        CONSTRAINT UQ_ctdh_dong UNIQUE(id_yeu_cau,id_hoa_don_chi_tiet)
+    );
+END;
+GO
+IF COL_LENGTH('chi_tiet_doi_hang','da_giu_ton') IS NULL
+    ALTER TABLE chi_tiet_doi_hang ADD da_giu_ton BIT NOT NULL CONSTRAINT DF_ctdh_giu_ton DEFAULT 0;
+GO
+IF OBJECT_ID('lich_su_doi_hang','U') IS NULL
+BEGIN
+    CREATE TABLE lich_su_doi_hang (
+        id INT IDENTITY PRIMARY KEY,
+        id_yeu_cau INT NOT NULL REFERENCES yeu_cau_doi_hang(id),
+        trang_thai VARCHAR(24) NOT NULL, noi_dung NVARCHAR(1000) NOT NULL,
+        id_khach INT REFERENCES khach_hang(id), id_nhan_vien INT REFERENCES nhan_vien(id),
+        ngay_tao DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+    );
+END;
+GO
+IF COL_LENGTH('lich_su_hoa_don','id_yeu_cau_doi_hang') IS NULL
+    ALTER TABLE lich_su_hoa_don ADD id_yeu_cau_doi_hang INT NULL REFERENCES yeu_cau_doi_hang(id);
+GO

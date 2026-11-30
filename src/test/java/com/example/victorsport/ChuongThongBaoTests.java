@@ -65,9 +65,8 @@ class ChuongThongBaoTests {
         verifyNoInteractions(service);
     }
     @Test void kenhCongKhaiVaNhanVienKhongDocDuocDanhSachThongBao() throws Exception {
-        for(String kenh:List.of("cong-khai","noi-bo")) {
-            mvc.perform(get("/thong-bao-don-hang").param("kenh",kenh)).andExpect(status().isBadRequest());
-        }
+        mvc.perform(get("/thong-bao-don-hang").param("kenh","cong-khai")).andExpect(status().isBadRequest());
+        mvc.perform(get("/thong-bao-don-hang").session(khach()).param("kenh","noi-bo")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
     }
     @Test void ketNoiSseTraDungSuKienVaKieuNoiDung() throws Exception {

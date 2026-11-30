@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -9,8 +10,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý hóa đơn - Victor Sport</title>
     <link rel="stylesheet" href="/css/victorsport.css?v=20261107-balanced">
+    <link rel="stylesheet" href="/css/san-pham-da-doi.css?v=20261127-exchange-history">
     <link rel="stylesheet" href="/css/chi-tiet-hoa-don.css?v=20261109-customer-dialog">
-<link rel="stylesheet" href="/css/in-hoa-don.css?v=20261114-balanced-a4"><link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><link rel="stylesheet" href="/css/admin-theme.css?v=20261112-jsp-3"><style>.invoice-bottom>.invoice-history{min-width:0;padding:0}.invoice-history-collapse{overflow:visible}.invoice-history-scroll{box-sizing:border-box;max-height:320px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px 14px 8px 5px}.invoice-history-scroll:focus-visible{outline:2px solid #e86620;outline-offset:-2px}.invoice-history-collapse>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none;padding:12px 14px;border:1px solid #e2e9f3;border-radius:12px;background:#f7f9fc;color:#142d50}.invoice-history-collapse>summary::-webkit-details-marker{display:none}.invoice-history-collapse>summary h3{margin:0}.invoice-history-collapse>summary:focus-visible{outline:2px solid #e86620;outline-offset:3px}.invoice-history-chevron{flex-shrink:0;transition:transform .2s ease}.invoice-history-collapse[open]>summary .invoice-history-chevron{transform:rotate(180deg)}.invoice-history-collapse[open]>summary{margin-bottom:22px}@media(prefers-reduced-motion:reduce){.invoice-history-chevron{transition:none}}.invoice-history-actor{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0 2px;font-size:12px;color:#526b88;line-height:1.6}.invoice-history-role{background:#eef3f9;border:1px solid #dfe7f1;border-radius:6px;padding:2px 8px;font-weight:600;white-space:nowrap}</style></head>
+<link rel="stylesheet" href="/css/in-hoa-don.css?v=20261114-balanced-a4"><link rel="stylesheet" href="/css/giao-dien-chung.css?v=20261107-readable"><link rel="stylesheet" href="/css/admin-theme.css?v=20261112-jsp-3"><link rel="stylesheet" href="/css/chinh-sua-don-hang.css?v=20261127-premium"><style>.invoice-bottom>.invoice-history{min-width:0;padding:0}.invoice-history-collapse{overflow:visible}.invoice-history-scroll{box-sizing:border-box;max-height:320px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px 14px 8px 5px}.invoice-history-scroll:focus-visible{outline:2px solid #e86620;outline-offset:-2px}.invoice-history-collapse>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none;padding:12px 14px;border:1px solid #e2e9f3;border-radius:12px;background:#f7f9fc;color:#142d50}.invoice-history-collapse>summary::-webkit-details-marker{display:none}.invoice-history-collapse>summary h3{margin:0}.invoice-history-collapse>summary:focus-visible{outline:2px solid #e86620;outline-offset:3px}.invoice-history-chevron{flex-shrink:0;transition:transform .2s ease}.invoice-history-collapse[open]>summary .invoice-history-chevron{transform:rotate(180deg)}.invoice-history-collapse[open]>summary{margin-bottom:22px}@media(prefers-reduced-motion:reduce){.invoice-history-chevron{transition:none}}.invoice-history-actor{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:10px 0 2px;font-size:12px;color:#526b88;line-height:1.6}.invoice-history-role{background:#eef3f9;border:1px solid #dfe7f1;border-radius:6px;padding:2px 8px;font-weight:600;white-space:nowrap}</style></head>
 <body class="admin-page">
 <div class="app-shell">
     <jsp:include page="/WEB-INF/view/admin/layout/sidebar.jsp"/>
@@ -181,19 +183,6 @@
                                     <td><c:out value="${sp.ten_kich_thuoc}"/></td>
                                     <td>
                                         <c:out value="${sp.so_luong}"/>
-                                        <c:if test="${currentUser.quanLy and hoaDon.loai_don == 1 and hoaDon.phuong_thuc == 'COD'
-                                            and not hoaDon.co_thanh_toan and empty hoaDon.id_phieu_giam_gia and hoaDon.tong_tien_giam == 0
-                                            and hoaDon.trang_thai_hien_tai ge 1 and hoaDon.trang_thai_hien_tai lt 4 and empty hoaDon.vanDonGhn.ma_van_don}">
-                                            <details class="invoice-quantity-edit invoice-no-print">
-                                                <summary>Sửa</summary>
-                                                <form method="post" action="/quan-ly/hoa-don/${hoaDon.id}/so-luong">
-                                                    <input type="hidden" name="idDong" value="${sp.id_dong}">
-                                                    <input type="hidden" name="soLuongCu" value="${sp.so_luong}">
-                                                    <input class="input" type="number" name="soLuong" min="1" step="1" max="2147483647" value="${sp.so_luong}" required aria-label="Số lượng mới">
-                                                    <button class="button secondary" type="submit">Lưu</button>
-                                                </form>
-                                            </details>
-                                        </c:if>
                                     </td>
                                     <td class="money"><fmt:formatNumber value="${sp.don_gia}" groupingUsed="true"/> đ</td>
                                     <td class="money"><fmt:formatNumber value="${sp.thanh_tien}" groupingUsed="true"/> đ</td>
@@ -205,6 +194,48 @@
                             </tbody>
                         </table>
                     </div>
+                    <c:if test="${not empty sanPhamDaDoi}">
+                        <section class="panel exchange-completed-card invoice-no-print" aria-labelledby="exchangeCompletedTitle">
+                            <div class="panel-header exchange-completed-heading">
+                                <h3 id="exchangeCompletedTitle">Sản phẩm đã đổi</h3>
+                                <span class="exchange-completed-badge"><span aria-hidden="true">✓</span> Đổi thành công</span>
+                            </div>
+                            <div class="panel-body">
+                                <c:forEach items="${sanPhamDaDoi}" var="spDoi">
+                                    <article class="exchange-completed-item">
+                                        <div class="exchange-completed-product">
+                                            <img src="<c:out value='${not empty spDoi.anh_dai_dien ? spDoi.anh_dai_dien : "/images/giay-mac-dinh.svg"}'/>" alt="Ảnh <c:out value='${spDoi.ten_san_pham}'/>" onerror="this.onerror=null;this.src='/images/giay-mac-dinh.svg';">
+                                            <div>
+                                                <strong class="exchange-completed-name"><c:out value="${spDoi.ten_san_pham}"/></strong>
+                                                <div class="exchange-completed-variants">
+                                                    <span><c:out value="${spDoi.mau_cu}"/> · Size <c:out value="${spDoi.size_cu}"/></span>
+                                                    <span aria-hidden="true">→</span>
+                                                    <span class="exchange-new-variant"><c:out value="${spDoi.mau_moi}"/> · Size <c:out value="${spDoi.size_moi}"/></span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <strong>Số lượng: <c:out value="${spDoi.so_luong}"/></strong>
+                                        <div class="exchange-completed-meta"><span>Mã yêu cầu: <c:out value="${spDoi.ma_yeu_cau}"/></span><span>Hoàn tất: <fmt:formatDate value="${spDoi.ngay_doi}" pattern="dd/MM/yyyy HH:mm"/></span></div>
+                                    </article>
+                                </c:forEach>
+                            </div>
+                        </section>
+                    </c:if>
+                    <c:if test="${currentUser.xuLyDonHang and coTheSuaSanPhamDon}">
+                    <section class="account-card order-edit-products invoice-no-print" aria-labelledby="tieuDeSuaSanPham">
+                        <div class="order-edit-heading"><span class="order-edit-icon" aria-hidden="true">＋</span><div><span class="order-edit-eyebrow">TÙY CHỈNH ĐƠN HÀNG</span><h3 id="tieuDeSuaSanPham">Sản phẩm trong đơn</h3><p>Đổi mẫu, cập nhật số lượng hoặc thêm sản phẩm. Tồn kho, tổng tiền và mã thanh toán sẽ được cập nhật khi lưu.</p></div></div>
+                        <form method="post" action="/quan-ly/hoa-don/${hoaDon.id}/san-pham" data-edit-order-lines>
+                            <div class="order-edit-list" data-edit-order-rows><div class="order-edit-list-heading"><span>SẢN PHẨM / PHIÊN BẢN</span><span>SỐ LƯỢNG</span><span></span></div>
+                                <c:forEach items="${danhSachSanPham}" var="sp">
+                                <article class="order-edit-row" data-edit-order-row data-current-variant="${sp.id_chi_tiet_san_pham}"><input type="hidden" name="idDong" value="${sp.id_dong}"><div class="order-edit-product"><div class="order-edit-preview"><img src="<c:out value='${not empty sp.anh_dai_dien ? sp.anh_dai_dien : "/images/giay-mac-dinh.svg"}'/>" data-product-image alt="Ảnh <c:out value='${sp.ten_san_pham}'/>" onerror="this.onerror=null;this.src='/images/giay-mac-dinh.svg';"><span class="order-edit-index" aria-hidden="true">01</span></div><div class="order-edit-choice-fields"><label class="order-edit-field"><span>Sản phẩm</span><select data-product-select required aria-label="Chọn sản phẩm"><c:forEach items="${sanPhamCoTheChonSua}" var="spChon"><option value="${spChon.id}" data-image="${fn:escapeXml(spChon.anh_dai_dien)}" ${sp.id_san_pham == spChon.id ? 'selected' : ''}><c:out value="${spChon.ten_san_pham}"/></option></c:forEach></select></label><label class="order-edit-field"><span>Màu sắc · size · giá</span><select class="input" name="idMau" data-variant-select required aria-label="Chọn màu và size"><option value="">Chọn phiên bản</option><c:forEach items="${mauCoTheChonSua}" var="mau"><option value="${mau.id}" data-product-id="${mau.id_san_pham}" data-stock="${mau.so_luong}" data-image="${fn:escapeXml(mau.anh_dai_dien)}" ${sp.id_chi_tiet_san_pham == mau.id ? 'selected' : ''} ${mau.so_luong <= 0 and sp.id_chi_tiet_san_pham != mau.id ? 'disabled' : ''}><c:out value="${mau.ten_mau_sac}"/> · <c:out value="${mau.ten_gioi_tinh}"/> · Size <c:out value="${mau.ten_kich_thuoc}"/> · <fmt:formatNumber value="${mau.gia_sau_giam}" groupingUsed="true"/> đ · <c:choose><c:when test="${mau.so_luong > 0}">Còn <c:out value="${mau.so_luong}"/></c:when><c:otherwise>Hết hàng</c:otherwise></c:choose></option></c:forEach></select></label></div></div><label class="order-edit-field order-edit-quantity"><span>Số lượng</span><input class="input" type="number" name="soLuong" min="0" max="100" value="${sp.so_luong}" required aria-label="Số lượng mới"></label><button class="order-edit-remove" type="button" data-remove-order-row aria-label="Bỏ sản phẩm khỏi đơn"><span aria-hidden="true">×</span><span class="order-edit-remove-label">Bỏ sản phẩm</span></button></article>
+                                </c:forEach>
+                            </div>
+                            <template data-new-order-row><article class="order-edit-row" data-edit-order-row data-current-variant=""><input type="hidden" name="idDong" value="0"><div class="order-edit-product"><div class="order-edit-preview"><img src="/images/giay-mac-dinh.svg" data-product-image alt="Ảnh sản phẩm" onerror="this.onerror=null;this.src='/images/giay-mac-dinh.svg';"><span class="order-edit-index" aria-hidden="true">01</span></div><div class="order-edit-choice-fields"><label class="order-edit-field"><span>Sản phẩm</span><select data-product-select required aria-label="Chọn sản phẩm"><option value="">Chọn sản phẩm muốn thêm</option><c:forEach items="${sanPhamCoTheChonSua}" var="spChon"><option value="${spChon.id}" data-image="${fn:escapeXml(spChon.anh_dai_dien)}"><c:out value="${spChon.ten_san_pham}"/></option></c:forEach></select></label><label class="order-edit-field"><span>Màu sắc · size · giá</span><select class="input" name="idMau" data-variant-select required aria-label="Chọn màu và size"><option value="">Chọn sản phẩm trước</option><c:forEach items="${mauCoTheChonSua}" var="mau"><option value="${mau.id}" data-product-id="${mau.id_san_pham}" data-stock="${mau.so_luong}" data-image="${fn:escapeXml(mau.anh_dai_dien)}" ${mau.so_luong <= 0 ? 'disabled' : ''}><c:out value="${mau.ten_mau_sac}"/> · <c:out value="${mau.ten_gioi_tinh}"/> · Size <c:out value="${mau.ten_kich_thuoc}"/> · <fmt:formatNumber value="${mau.gia_sau_giam}" groupingUsed="true"/> đ · <c:choose><c:when test="${mau.so_luong > 0}">Còn <c:out value="${mau.so_luong}"/></c:when><c:otherwise>Hết hàng</c:otherwise></c:choose></option></c:forEach></select></label></div></div><label class="order-edit-field order-edit-quantity"><span>Số lượng</span><input class="input" type="number" name="soLuong" min="1" max="100" value="1" required aria-label="Số lượng mới"></label><button class="order-edit-remove" type="button" data-remove-order-row aria-label="Xóa sản phẩm mới"><span aria-hidden="true">×</span><span class="order-edit-remove-label">Xóa dòng</span></button></article></template>
+                            <div class="edit-order-actions"><button class="button secondary order-edit-neutral" type="button" data-add-order-row><span aria-hidden="true">＋</span> Thêm sản phẩm</button><button class="button order-edit-save" type="submit"><span>Lưu thay đổi</span><span aria-hidden="true">→</span></button></div>
+                        </form>
+                        <dialog id="orderProductDialog-${hoaDon.id}" class="order-product-dialog" data-order-product-dialog aria-labelledby="orderProductDialogTitle"><div class="order-product-dialog-shell"><div class="order-product-dialog-header"><div><span class="order-edit-eyebrow">CẬP NHẬT ĐƠN HÀNG</span><h2 id="orderProductDialogTitle">Chọn sản phẩm muốn thêm</h2><p>Chọn sản phẩm, màu sắc và size. Ảnh sẽ thay đổi theo lựa chọn của bạn.</p></div><button class="order-product-dialog-close" type="button" data-close-order-dialog aria-label="Đóng cửa sổ">×</button></div><div class="order-product-dialog-content"><div class="order-product-dialog-preview"><div class="order-product-dialog-image"><img src="/images/giay-mac-dinh.svg" data-dialog-product-image alt="Ảnh xem trước sản phẩm" onerror="this.onerror=null;this.src='/images/giay-mac-dinh.svg';"></div><div class="order-product-dialog-caption"><strong data-dialog-product-name>Chọn sản phẩm để xem ảnh</strong><span data-dialog-variant-name>Ảnh sản phẩm sẽ hiện ở đây</span></div></div><div class="order-product-dialog-fields"><label class="order-edit-field"><span>Sản phẩm</span><select data-dialog-product-select required aria-label="Chọn sản phẩm"><option value="">Chọn sản phẩm muốn thêm</option><c:forEach items="${sanPhamCoTheChonSua}" var="spChon"><option value="${spChon.id}" data-image="${fn:escapeXml(spChon.anh_dai_dien)}"><c:out value="${spChon.ten_san_pham}"/></option></c:forEach></select></label><label class="order-edit-field"><span>Màu sắc · size · giá · tồn kho</span><select data-dialog-variant-select required aria-label="Chọn màu và size"><option value="">Chọn sản phẩm trước</option><c:forEach items="${mauCoTheChonSua}" var="mau"><option value="${mau.id}" data-product-id="${mau.id_san_pham}" data-stock="${mau.so_luong}" data-image="${fn:escapeXml(mau.anh_dai_dien)}" ${mau.so_luong <= 0 ? 'disabled' : ''}><c:out value="${mau.ten_mau_sac}"/> · <c:out value="${mau.ten_gioi_tinh}"/> · Size <c:out value="${mau.ten_kich_thuoc}"/> · <fmt:formatNumber value="${mau.gia_sau_giam}" maxFractionDigits="0"/> đ · <c:choose><c:when test="${mau.so_luong > 0}">Còn <c:out value="${mau.so_luong}"/></c:when><c:otherwise>Hết hàng</c:otherwise></c:choose></option></c:forEach></select></label><label class="order-edit-field"><span>Số lượng</span><input type="number" data-dialog-quantity min="1" max="1" value="1" required aria-label="Số lượng sản phẩm muốn thêm"></label></div></div><div class="order-product-dialog-actions"><button class="button secondary order-edit-neutral" type="button" data-close-order-dialog>Để sau</button><button class="button order-edit-save" type="button" data-confirm-add-product>Thêm vào đơn</button></div></div></dialog>
+                    </section>
+                    </c:if>
                     <c:if test="${hoaDon.loai_don == 1 or hoaDon.loai_don == 2}">
                     <section class="invoice-delivery-steps" aria-label="Tiến trình giao hàng">
                         <h3>Tiến trình giao hàng</h3>
@@ -265,6 +296,6 @@
  sizeHistory();
 }());
 </script>
-<script src="/js/in-hoa-don.js?v=20261109-customer-dialog"></script>
+<script src="/js/chinh-sua-don-hang.js?v=20261127-picker7"></script><script src="/js/in-hoa-don.js?v=20261109-customer-dialog"></script>
 </body>
 </html>

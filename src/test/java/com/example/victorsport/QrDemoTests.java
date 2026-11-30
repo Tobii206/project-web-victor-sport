@@ -20,12 +20,12 @@ class QrDemoTests {
     private JdbcTemplate jdbc(String tt,int waited,int ttDon) {
         var j=mock(JdbcTemplate.class);
         when(j.queryForList(contains("FROM hoa_don WITH"),eq(10),eq(7),eq(0)))
-            .thenReturn(List.of(Map.of("tong_tien_sau_giam",new BigDecimal("220900"),"trang_thai_hien_tai",ttDon)));
+            .thenReturn(List.of(Map.of("tong_tien_sau_giam",new BigDecimal("220900"),"trang_thai_hien_tai",ttDon,"loai_don",0)));
         when(j.queryForList(contains("FROM giao_dich_thanh_toan gd WITH"),eq(10)))
             .thenReturn(List.of(Map.of("id",30,"so_tien",new BigDecimal("220900"),"trang_thai",tt,"da_cho",waited)));
-        when(j.queryForList(contains("WHERE gd.ma_yeu_cau=?"),eq(MA))).thenReturn(List.of(Map.of("id",10)));
+        when(j.queryForList(contains("WHERE gd.ma_yeu_cau=?"),eq(MA))).thenReturn(List.of(Map.of("id",10,"ma_hoa_don","HD00010","trang_thai_hien_tai",ttDon,"so_tien",new BigDecimal("220900"),"trang_thai",tt,"da_cho",waited)));
         when(j.queryForList(contains("FROM hoa_don WITH"),eq(10),eq(MA)))
-            .thenReturn(List.of(Map.of("tong_tien_sau_giam",new BigDecimal("220900"),"trang_thai_hien_tai",ttDon)));
+            .thenReturn(List.of(Map.of("tong_tien_sau_giam",new BigDecimal("220900"),"trang_thai_hien_tai",ttDon,"loai_don",0)));
         return j;
     }
     @Test void cheDoTatKhongTaoHayXacNhanTien() {
@@ -33,14 +33,14 @@ class QrDemoTests {
         assertFalse(s.dangBat());assertThrows(IllegalArgumentException.class,()->s.taoGiaoDich(10,BigDecimal.TEN));
         assertThrows(IllegalArgumentException.class,()->s.xuLy(10,7,false,"thanh_cong"));verifyNoInteractions(j);
     }
-    @Test void quetXacNhanChiThuMotLanKhongChuyenTrangThaiDon() {
+    @Test void quetThanhToanMotLanVaXacNhanHoaDonTaiQuay() {
         var j=jdbc("cho_thanh_toan",8,1);
         assertEquals("thanh_cong",service(j).xuLyQuet(MA,"thanh_cong"));
         verify(j).update(contains("UPDATE giao_dich_thanh_toan"),eq("thanh_cong"),eq("Đã thanh toán QR"),eq(30));
         verify(j).update(contains("UPDATE hoa_don SET ngay_thanh_toan"),eq(10));
-        verify(j).update(contains("INSERT INTO lich_su_hoa_don"),eq(10),eq(1));
+        verify(j).update(contains("INSERT INTO lich_su_hoa_don"),eq(10),eq(5));
         verify(j,never()).update(contains("chi_tiet_san_pham"),any(Object[].class));
-        verify(j,never()).update(contains("SET trang_thai_hien_tai"),any(Object[].class));
+        verify(j).update(contains("trang_thai_hien_tai=CASE"),eq(10));
     }
     @Test void mayTinhKhongTuXacNhanThanhCongKeCaDaChoLau() {
         var j=jdbc("cho_thanh_toan",100,1);

@@ -178,23 +178,6 @@
                     <c:if test="${cart.rong}"><div class="pos-cart-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l1 14H4L5 7ZM9 8V6a3 3 0 0 1 6 0v2M9 13h6"/></svg><strong>Giỏ bán hàng đang trống</strong><p>Chọn sản phẩm bên trái để bắt đầu.</p></div></c:if>
                 </div>
 
-                <div class="summary">
-                    <div class="summary-row">
-                        <span>Tạm tính</span>
-                        <strong><fmt:formatNumber value="${summary.tamTinh}" type="number" groupingUsed="true"/> đ</strong>
-                    </div>
-                    <div class="summary-row">
-                        <span>Giảm giá</span>
-                        <strong><fmt:formatNumber value="${summary.tienGiam}" type="number" groupingUsed="true"/> đ</strong>
-                    </div>
-                    <div class="pos-cart-discount-note"><c:out value="${summary.tenUuDai}"/></div>
-                    <div class="summary-row pos-phi-giao-hang" hidden><span>Phí giao hàng GHN</span><strong id="posPhiGiaoHang">Đang tính phí</strong></div>
-                    <div class="summary-row total">
-                        <span>Cần thanh toán</span>
-                        <span id="posTongThanhToan"><fmt:formatNumber value="${summary.tongThanhToan}" type="number" groupingUsed="true"/> đ</span>
-                    </div>
-                </div>
-
                 <form class="checkout-grid" method="post" action="/pos/phieu-giam-gia/chon">
                     <div class="field">
                         <label for="discountCouponId">Phiếu giảm giá</label>
@@ -256,7 +239,7 @@
                     </fieldset>
                     <fieldset class="pos-giao-hang" hidden>
                         <legend>Thông tin nhận hàng</legend>
-                        <c:if test="${not empty diaChiGiaoHangDaLuu}"><div class="field pos-giao-hang-wide"><label for="posDiaChiDaLuu">Địa chỉ đã lưu của khách</label><select class="select" id="posDiaChiDaLuu"><option value="">Nhập địa chỉ khác</option><c:forEach items="${diaChiGiaoHangDaLuu}" var="dc"><option data-tinh="<c:out value='${dc.thanh_pho}'/>" data-xa="<c:out value='${dc.phuong}'/>" data-dia-chi="<c:out value='${dc.dia_chi_cu_the}'/>" value="${dc.id}"><c:out value="${dc.ten_dia_chi}"/>${dc.mac_dinh ? ' · Mặc định' : ''} — <c:out value="${dc.dia_chi_day_du}"/></option></c:forEach></select><small class="muted">Có thể chọn bất kỳ địa chỉ nào đã lưu hoặc nhập địa chỉ nhận hàng khác.</small></div></c:if>
+                        <c:if test="${not empty diaChiGiaoHangDaLuu}"><div class="field pos-giao-hang-wide"><label for="posDiaChiDaLuu">Địa chỉ đã lưu của khách</label><select class="select" id="posDiaChiDaLuu"><option value="">Nhập địa chỉ khác</option><c:forEach items="${diaChiGiaoHangDaLuu}" var="dc"><option data-tinh="<c:out value='${dc.thanh_pho}'/>" data-xa="<c:out value='${dc.phuong}'/>" data-dia-chi="<c:out value='${dc.dia_chi_cu_the}'/>" data-mac-dinh="${dc.mac_dinh}" value="${dc.id}"><c:out value="${dc.ten_dia_chi}"/>${dc.mac_dinh ? ' · Mặc định' : ''} — <c:out value="${dc.dia_chi_day_du}"/></option></c:forEach></select><small class="muted">Địa chỉ mặc định sẽ tự điền khi chọn giao hàng; bạn vẫn có thể chọn địa chỉ khác.</small></div></c:if>
                         <div class="field"><label for="posTenNguoiNhan">Tên người nhận *</label><input class="input" id="posTenNguoiNhan" name="customerName" maxlength="100" value="<c:out value='${thongTinNhanHang.ten}'/>"></div>
                         <div class="field"><label for="posSdtNguoiNhan">Số điện thoại *</label><input class="input" id="posSdtNguoiNhan" name="customerPhone" type="tel" pattern="0[0-9]{9}" maxlength="10" value="<c:out value='${thongTinNhanHang.sdt}'/>"></div>
                         <div class="field"><label for="posTinhGhn">Tỉnh / Thành phố *</label><select class="select" id="posTinhGhn" name="tinh" data-ten-da-luu="<c:out value='${thongTinNhanHang.tenTinh}'/>"><option value="">Chọn tỉnh / thành phố</option></select></div>
@@ -284,6 +267,22 @@
                     <div class="summary-row pos-tien-thua" id="posDongTienThua" role="status" aria-live="polite"><span>Tiền thừa trả khách</span><strong id="posTienThua">—</strong></div>
                     <small class="muted" id="posTienConThieu" role="status" aria-live="polite" hidden></small>
                     <details class="pos-cart-note" ${not empty donChoDangChon.ghi_chu ? 'open' : ''}><summary>Ghi chú đơn hàng</summary><label class="pos-cart-sr-only" for="note">Ghi chú đơn hàng</label><textarea class="textarea" id="note" name="note" rows="2"><c:out value="${donChoDangChon.ghi_chu}"/></textarea></details>
+                    <div class="summary pos-cart-payment-summary">
+                        <div class="summary-row">
+                            <span>Tạm tính</span>
+                            <strong><fmt:formatNumber value="${summary.tamTinh}" type="number" groupingUsed="true"/> đ</strong>
+                        </div>
+                        <div class="summary-row">
+                            <span>Giảm giá</span>
+                            <strong><fmt:formatNumber value="${summary.tienGiam}" type="number" groupingUsed="true"/> đ</strong>
+                        </div>
+                        <div class="pos-cart-discount-note"><c:out value="${summary.tenUuDai}"/></div>
+                        <div class="summary-row pos-phi-giao-hang" hidden><span>Phí giao hàng GHN</span><strong id="posPhiGiaoHang">Đang tính phí</strong></div>
+                        <div class="summary-row total">
+                            <span>Cần thanh toán</span>
+                            <span id="posTongThanhToan"><fmt:formatNumber value="${summary.tongThanhToan}" type="number" groupingUsed="true"/> đ</span>
+                        </div>
+                    </div>
                     <div class="pos-cart-checkout-actions">
                     <button class="button secondary full" type="submit" name="hanhDong" value="luu-don-cho" formnovalidate
                             <c:if test="${donChoDaMat}">disabled</c:if>>

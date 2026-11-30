@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Controller
 @RequestMapping("/don-hang")
 public class DonHangController {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DonHangController.class);
     private final HoaDonService service;
     public DonHangController(HoaDonService service) { this.service = service; }
 
@@ -48,7 +49,15 @@ public class DonHangController {
                 session.setAttribute("csrfSuaNhanHang", java.util.UUID.randomUUID().toString());
             }
             model.addAttribute("sanPham",service.laySanPhamTrongHoaDon(id));
+            model.addAttribute("sanPhamDaDoi",service.laySanPhamDaDoi(id));
             model.addAttribute("lichSu",service.layLichSu(id));
+            boolean coTheSua=service.coTheSuaSanPhamDonChuaThanhToan(id,khach);
+            model.addAttribute("coTheSuaSanPhamDon",coTheSua);
+            if(coTheSua) {
+                var bienThe=service.layMauCoTheChonSuaDon();
+                model.addAttribute("mauCoTheChonSua",bienThe);
+                model.addAttribute("sanPhamCoTheChonSua",service.nhomSanPhamCoTheChonSuaDon(bienThe));
+            }
             return "client/order/detail";
         } catch (IllegalArgumentException e) { flash.addFlashAttribute("error",e.getMessage()); }
         catch (DataAccessException e) { flash.addFlashAttribute("error","Chưa tải được chi tiết đơn hàng. Vui lòng thử lại."); }
@@ -78,6 +87,29 @@ public class DonHangController {
         }
         flash.addFlashAttribute("moSuaNhanHang", true);
         return "redirect:/don-hang/" + id;
+    }
+
+    @PostMapping("/{id}/san-pham")
+    public String suaSanPham(@PathVariable int id,@RequestParam("idDong") java.util.List<Integer> dongIds,
+                             @RequestParam("idMau") java.util.List<Integer> mauIds,
+                             @RequestParam("soLuong") java.util.List<Integer> soLuongs,
+                             @RequestParam(required=false) String csrf,HttpSession session,RedirectAttributes flash) {
+        Integer khach=khachHang(session);
+        if(khach==null) return "redirect:/login";
+        if(csrf==null || !csrf.equals(session.getAttribute("csrfSuaNhanHang"))) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        try {
+            service.suaSanPhamDonChuaThanhToan(id,khach,null,dongIds,mauIds,soLuongs);
+            flash.addFlashAttribute("success","Đã cập nhật sản phẩm, size/màu và số lượng. Mã thanh toán cũ đã được làm mới.");
+            try {
+                String trangThanhToanMoi=service.duongDanThanhToanMoi(id);
+                if(trangThanhToanMoi!=null) return "redirect:"+trangThanhToanMoi;
+            } catch (DataAccessException routeError) {
+                // The edit has already committed; a failed follow-up lookup must not claim it failed.
+                log.warn("Đã sửa đơn {} nhưng không tải được đường dẫn thanh toán mới", id, routeError);
+            }
+        } catch(IllegalArgumentException | IllegalStateException e) { flash.addFlashAttribute("error",e.getMessage()); }
+        catch(DataAccessException e) { log.error("Không sửa được sản phẩm đơn hàng {}", id, e); flash.addFlashAttribute("error","Chưa cập nhật được sản phẩm. Vui lòng tải lại đơn hàng."); }
+        return "redirect:/don-hang/"+id;
     }
 
     @PostMapping("/{id}/da-nhan-hang")

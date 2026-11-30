@@ -66,7 +66,10 @@ public class EmailDotGiamGiaService {
                 FROM dot_giam_gia WHERE id=? AND trang_thai=1 AND ISNULL(xoa_mem,0)=0
                   AND ngay_ket_thuc>=CONVERT(date,SYSDATETIME())
                 """ + (batLai ? " AND ngay_bat_dau<=CONVERT(date,SYSDATETIME())" : ""), id);
-            if (ds.isEmpty()) return;
+            if (ds.isEmpty()) {
+                log.warn("Bỏ qua email đợt giảm giá {}: đợt không còn hoạt động hoặc đã ngoài thời gian áp dụng.", id);
+                return;
+            }
             var dot = ds.get(0);
             var emailKhach = jdbc.queryForList("""
                 SELECT DISTINCT LOWER(LTRIM(RTRIM(email))) AS email FROM khach_hang
@@ -76,7 +79,10 @@ public class EmailDotGiamGiaService {
                   AND NULLIF(LTRIM(RTRIM(mat_khau)),'') IS NOT NULL
                 """, String.class);
             var sender = mail.getIfAvailable();
-            if (sender == null) return;
+            if (sender == null) {
+                log.error("Không gửi được email đợt giảm giá {}: chưa cấu hình JavaMailSender.", id);
+                return;
+            }
             String ten = Objects.toString(dot.get("ten_dot_giam_gia"), "").replaceAll("[\\r\\n]+", " ");
             String noiDung = noiDung(dot, ten, batLai);
             Path logo = Path.of("logo", "logo-nobackgroud.png");
@@ -97,8 +103,12 @@ public class EmailDotGiamGiaService {
                     helper.setText(noiDung, html);
                     if (coLogo) helper.addInline("victorsport-logo", new FileSystemResource(logo), "image/png");
                     sender.send(message);thanhCong++;
-                } catch (MailException | MessagingException | IOException e) {thatBai++;}
+                } catch (MailException | MessagingException | IOException e) {
+                    thatBai++;
+                    log.warn("Gửi email đợt giảm giá {} thất bại ({}).", id, e.getClass().getSimpleName());
+                }
             }
+            if (emailKhach.isEmpty()) log.warn("Không có khách hàng đủ điều kiện nhận email đợt giảm giá {}.", id);
             log.info("Email đợt giảm giá {}: gửi thành công {}, thất bại {}.", id, thanhCong, thatBai);
         } catch (RuntimeException | IOException e) {
             log.warn("Chưa gửi xong email đợt giảm giá {} ({}).", id, e.getClass().getSimpleName());

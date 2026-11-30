@@ -6,6 +6,7 @@ import com.example.victorsport.Service.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.math.BigDecimal;
@@ -69,10 +70,10 @@ class GioiTinhBienTheTests {
         var s=mock(BanHangTaiQuayService.class);var c=new BanHangTaiQuayController(s, org.mockito.Mockito.mock(com.example.victorsport.Service.QrDemoService.class), org.mockito.Mockito.mock(com.example.victorsport.Controller.QrDemoController.class));
         var session=new MockHttpSession();session.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,new NguoiDungDangNhap(2,"nv@gmail.com","Nhân viên","Bán hàng"));
         for(String gender:List.of("NAM","NU","UNISEX")) {
-            c.hienThiBanHangTaiQuay("Nike",null,gender,session,new ExtendedModelMap());
-            c.hienThiBanHangTaiQuay("Nike",null,null,session,new ExtendedModelMap());
+            c.hienThiBanHangTaiQuay("Nike",null,gender,session,new MockHttpServletRequest(),new ExtendedModelMap());
+            c.hienThiBanHangTaiQuay("Nike",null,null,session,new MockHttpServletRequest(),new ExtendedModelMap());
             verify(s,times(2)).timSanPham("Nike",gender);
         }
-        c.hienThiBanHangTaiQuay("Nike",null,"",session,new ExtendedModelMap());verify(s).timSanPham("Nike");
+        c.hienThiBanHangTaiQuay("Nike",null,"",session,new MockHttpServletRequest(),new ExtendedModelMap());verify(s).timSanPham("Nike");
     }
 }

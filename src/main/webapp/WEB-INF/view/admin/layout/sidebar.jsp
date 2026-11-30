@@ -33,6 +33,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v12H3zM14 10h4l3 4v4h-7M14 14h7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Quản lý vận chuyển</span>
         </a>
         <a class="menu-item ${activeMenu == 'tra-hang' ? 'active' : ''}" href="/quan-ly/tra-hang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M4 4l6 6M5 14a8 8 0 1 0 2-8"/></svg><span>Trả hàng &amp; hoàn tiền</span></a>
+        <a class="menu-item ${activeMenu == 'doi-hang' ? 'active' : ''}" href="/quan-ly/doi-hang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3M17 7l3 3-3 3M7 17l-3-3 3-3"/></svg><span>Đổi hàng</span></a>
         </c:if>
         <c:if test="${not empty currentUser}">
         <p class="menu-caption">ƯU ĐÃI</p>

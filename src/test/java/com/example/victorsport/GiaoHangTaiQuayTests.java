@@ -35,7 +35,7 @@ class GiaoHangTaiQuayTests {
     @Test void thuDuCaPhiShipVaDonChuyenSangChoChuanBi() {
         var jdbc=mock(JdbcTemplate.class);var ghn=mock(GiaoHangGhnService.class);var s=service(jdbc,ghn);var q=quote(Instant.now().plusSeconds(300));
         assertEquals(10,s.thanhToan(gio(),request(q,tong),nhanVien(),10));
-        verify(jdbc).update(contains("SET loai_don=2,phi_van_chuyen=?"),eq(phi),eq(tong),eq(q.ten()),eq(q.sdt()),eq(q.diaChi()),eq(10));
+        verify(jdbc).update(contains("SET loai_don=2,phi_van_chuyen=?"),eq(phi),eq(tong),eq(q.ten()),eq(q.sdt()),eq(q.diaChi()),eq(2),eq(0),eq(10));
         verify(jdbc).update(contains("INSERT INTO giao_dich_thanh_toan"),eq(10),eq(1),eq(tong),eq("POS-10"),eq("HD10"),eq(2),eq("Thanh toán tại quầy"));
         verify(jdbc).update(contains("INSERT INTO lich_su_hoa_don"),eq(10),eq(2),contains("Chờ chuẩn bị hàng"),eq(2),eq(2));
         verify(ghn).luu(10,q);verify(ghn,never()).taoVanDon(anyInt());
@@ -55,7 +55,7 @@ class GiaoHangTaiQuayTests {
         var r=request(quote(Instant.now().plusSeconds(300)),new BigDecimal("900000"));
         s.thanhToan(gio(),r,nhanVien(),10);
         assertEquals(0,new BigDecimal("70000").compareTo(r.getTienThua()));
-        verify(jdbc).update(contains("INSERT INTO giao_dich_thanh_toan"),eq(10),eq(1),eq(tong),eq("POS-10"),eq("HD10"),eq(2),contains("70000.00"));
+        verify(jdbc).update(contains("INSERT INTO giao_dich_thanh_toan"),eq(10),eq(1),eq(tong),eq("POS-10"),eq("HD10"),eq(2),contains("70.000 đ"));
     }
     @Test void gioHoacUuDaiThayDoiPhaiTinhLaiPhi() {
         var jdbc=mock(JdbcTemplate.class);var ghn=mock(GiaoHangGhnService.class);var s=service(jdbc,ghn);var q=quote(Instant.now().plusSeconds(300));

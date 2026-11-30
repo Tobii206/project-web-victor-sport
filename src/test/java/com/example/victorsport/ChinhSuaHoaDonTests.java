@@ -10,10 +10,82 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ChinhSuaHoaDonTests {
+    @Test
+    void capNhatTongDonKhongGhiVaoCotGiamGiaTinhTuDong() {
+        var jdbc = mock(JdbcTemplate.class);
+        var hoaDon = new HashMap<String, Object>();
+        hoaDon.put("id", 10);
+        hoaDon.put("trang_thai_hien_tai", 1);
+        hoaDon.put("phi_van_chuyen", BigDecimal.ZERO);
+        when(jdbc.queryForList(contains("ngay_thanh_toan IS NULL"), eq(10), eq(7)))
+                .thenReturn(List.of(hoaDon));
+        when(jdbc.queryForList(contains("SELECT id,id_chi_tiet_san_pham,so_luong"), eq(10)))
+                .thenReturn(List.of(Map.of("id", 20, "id_chi_tiet_san_pham", 501, "so_luong", 1)));
+        when(jdbc.queryForList(contains("JOIN san_pham sp ON sp.id=ct.id_san_pham"), eq(501)))
+                .thenReturn(List.of(Map.of("id", 501, "id_san_pham", 3, "gia_ban", new BigDecimal("100000"), "so_luong", 5)));
+        when(jdbc.queryForList(contains("SELECT d.id AS id_dot_giam_gia"), eq(501))).thenReturn(List.of());
+        when(jdbc.queryForList(contains("SELECT TOP 1 pt.nha_cung_cap"), eq(10))).thenReturn(List.of());
+        when(jdbc.update(startsWith("UPDATE chi_tiet_san_pham SET so_luong="), any(), any(), any())).thenReturn(1);
+        when(jdbc.update(startsWith("UPDATE ct SET so_luong=ct.so_luong-?"), any(), any(), any())).thenReturn(1);
+
+        new HoaDonService(jdbc).suaSanPhamDonChuaThanhToan(10, 7, null,
+                List.of(20), List.of(501), List.of(1));
+
+        verify(jdbc).update(argThat(sql -> sql.startsWith("UPDATE hoa_don SET tong_tien=?")
+                        && sql.contains("tong_tien_sau_giam=?") && !sql.contains("tong_tien_giam")),
+                eq(new BigDecimal("100000")), argThat((BigDecimal value) -> value.compareTo(new BigDecimal("100000")) == 0), isNull(), eq(10));
+    }
+
+    @Test
+    void khachKhongSuaDonDaThanhToanVaKhongChuyenTonKho() {
+        var jdbc=mock(JdbcTemplate.class);
+        when(jdbc.queryForList(contains("id_khach_hang=?"),eq(19),eq(7))).thenReturn(List.of());
+        var service=new HoaDonService(jdbc);
+        assertThrows(IllegalArgumentException.class,()->service.suaSanPhamDonChuaThanhToan(19,7,null,
+                List.of(41),List.of(501),List.of(2)));
+        verify(jdbc).queryForList(argThat(sql->sql.contains("UPDLOCK,HOLDLOCK")&&sql.contains("ngay_thanh_toan IS NULL")
+                &&sql.contains("trang_thai_hien_tai IN (1,2)")&&sql.contains("id_khach_hang=?")),eq(19),eq(7));
+        verify(jdbc,never()).update(anyString(),any(Object[].class));
+    }
+
+    @Test
+    void kiemTraQuyenSuaSanPhamChiChoChuDonHoacNhanVien() {
+        var jdbc=mock(JdbcTemplate.class);var service=new HoaDonService(jdbc);
+        when(jdbc.queryForList(contains("id_khach_hang=?"),eq(19),eq(7))).thenReturn(List.of(Map.of("id",19)));
+        when(jdbc.queryForList(argThat(sql->sql.contains("WHERE hd.id=? AND hd.loai_don=1")&&sql.contains("trang_thai_hien_tai IN (1,2)")&&sql.contains("NOT EXISTS")&&sql.contains("van_don_ghn")),eq(19)))
+                .thenReturn(List.of());
+        assertTrue(service.coTheSuaSanPhamDonChuaThanhToan(19,7));
+        assertFalse(service.coTheSuaSanPhamDonChuaThanhToan(19,null));
+    }
+
+    @Test
+    void donQrChuaQuetVanDuocSuaTruocKhiChuanBi() {
+        var jdbc=mock(JdbcTemplate.class);var service=new HoaDonService(jdbc);
+        when(jdbc.queryForList(argThat(sql->sql.contains("trang_thai_hien_tai IN (1,2)")
+                &&sql.contains("hd.ngay_thanh_toan IS NULL")
+                &&sql.contains("gd.trang_thai=N'thanh_cong'")
+                &&sql.contains("NOT EXISTS(SELECT 1 FROM giao_dich_thanh_toan")),eq(19),eq(7)))
+                .thenReturn(List.of(Map.of("id",19)));
+
+        assertTrue(service.coTheSuaSanPhamDonChuaThanhToan(19,7));
+    }
+
+    @Test
+    void donQrDaThanhToanKhongDuocSua() {
+        var jdbc=mock(JdbcTemplate.class);var service=new HoaDonService(jdbc);
+        when(jdbc.queryForList(argThat(sql->sql.contains("trang_thai_hien_tai IN (1,2)")
+                &&sql.contains("hd.ngay_thanh_toan IS NULL")
+                &&sql.contains("gd.trang_thai=N'thanh_cong'")
+                &&sql.contains("NOT EXISTS(SELECT 1 FROM giao_dich_thanh_toan")),eq(19),eq(7)))
+                .thenReturn(List.of());
+
+        assertFalse(service.coTheSuaSanPhamDonChuaThanhToan(19,7));
+    }
+
     @Test
     void khachKhongSuaDuocDonKhongThuocMinhHoacDaGuiHang() {
         var jdbc = mock(JdbcTemplate.class);

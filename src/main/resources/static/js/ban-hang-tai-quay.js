@@ -100,6 +100,20 @@
         var khop = options.filter(function (o) {return boTienTo(o.textContent) === boTienTo(ten);});
         if (khop.length === 1) select.value = khop[0].value;
     }
+    function apDungDiaChiDaLuu(f, select, option) {
+        if (!select || !option || !option.value) return;
+        field(f, 'customerAddress').value = option.dataset.diaChi || '';
+        field(f, 'tinh').dataset.tenDaLuu = option.dataset.tinh || '';field(f, 'tinh').value = '';
+        field(f, 'xa').dataset.tenDaLuu = option.dataset.xa || '';field(f, 'xa').replaceChildren(new Option('Chọn phường / xã', ''));
+    }
+    function chonDiaChiMacDinh(f) {
+        var select = document.getElementById('posDiaChiDaLuu');
+        if (!select || select.value || select.dataset.chonNhapTay === 'true') return;
+        var options = Array.from(select.options).filter(function (o) { return o.value; });
+        var saved = options.find(function (o) { return o.dataset.macDinh === 'true'; }) || options[0];
+        if (!saved) return;
+        select.value = saved.value;apDungDiaChiDaLuu(f, select, saved);
+    }
     async function addresses(select, url, chosen, current) {
         select.disabled = true;
         try {
@@ -129,7 +143,7 @@
         var on = shipping(f), box = f.querySelector('.pos-giao-hang');
         box.hidden = !on;box.disabled = !on;
         box.querySelectorAll('input,select').forEach(function (el) { el.required = on; });
-        if (on) { invalidate(f);province(f); }
+        if (on) { chonDiaChiMacDinh(f);invalidate(f);province(f); }
         else {
             var s = state(f);clearTimeout(s.timer);clearTimeout(s.expiry);s.signature = '';
             field(f, 'maBaoGia').value = '';total(f, 0, Number(f.dataset.tienHang));controls(f, true);
@@ -149,6 +163,7 @@
             field(f, 'xa').dataset.tenDaLuu = f.dataset.xaNhan || '';
             field(f, 'xa').replaceChildren(new Option('Chọn phường / xã', ''));
             field(f, 'maBaoGia').value = '';field(f, 'paidAmount').value = '';
+            if (shipping(f)) chonDiaChiMacDinh(f);
         }
         khachDangHien = idKhach;
         if (!states.has(f)) {
@@ -170,10 +185,13 @@
         if (e.target.name === 'giaoHang') { mode(f, true);return; }
         if (!shipping(f)) return;
         if (e.target.id === 'posDiaChiDaLuu') {
-            var option=e.target.selectedOptions[0],tinh=field(f,'tinh'),xa=field(f,'xa');
-            field(f,'customerAddress').value=option.dataset.diaChi||'';
-            tinh.dataset.tenDaLuu=option.dataset.tinh||'';tinh.value='';
-            xa.dataset.tenDaLuu=option.dataset.xa||'';xa.replaceChildren(new Option('Chọn phường / xã',''));
+            var option=e.target.selectedOptions[0];
+            e.target.dataset.chonNhapTay=e.target.value?'false':'true';
+            if(option && option.value) apDungDiaChiDaLuu(f,e.target,option);
+            else {
+                field(f,'customerAddress').value='';field(f,'tinh').dataset.tenDaLuu='';field(f,'tinh').value='';
+                field(f,'xa').dataset.tenDaLuu='';field(f,'xa').replaceChildren(new Option('Chọn phường / xã',''));
+            }
             invalidate(f);province(f);return;
         }
         if (e.target.name === 'tinh') {

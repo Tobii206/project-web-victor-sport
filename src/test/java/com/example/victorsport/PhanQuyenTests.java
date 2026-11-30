@@ -37,9 +37,10 @@ class PhanQuyenTests {
                 mvc.perform(post(duongDan).session(session)).andExpect(status().isOk());
             }
             mvc.perform(get("/quan-ly/san-pham").session(session)).andExpect(status().isOk());
-            for(String path:new String[]{"/quan-ly/hoa-don/1/xac-nhan-thanh-toan","/quan-ly/hoa-don/1/xac-nhan-don-cod","/quan-ly/hoa-don/1/chuan-bi","/quan-ly/hoa-don/1/gui-hang","/quan-ly/hoa-don/1/giao-khach-vang-lai","/quan-ly/tra-hang/1/xu-ly","/quan-ly/van-chuyen/1/ban-giao"})
+            for(String path:new String[]{"/quan-ly/hoa-don/1/xac-nhan-thanh-toan","/quan-ly/hoa-don/1/xac-nhan-don-cod","/quan-ly/hoa-don/1/chuan-bi","/quan-ly/hoa-don/1/gui-hang","/quan-ly/hoa-don/1/giao-khach-vang-lai","/quan-ly/tra-hang/1/xu-ly","/quan-ly/doi-hang/1/xu-ly","/quan-ly/van-chuyen/1/ban-giao"})
                 mvc.perform(post(path).session(session)).andExpect(status().isOk());
             mvc.perform(get("/quan-ly/tra-hang").session(session)).andExpect(status().isOk());
+            mvc.perform(get("/quan-ly/doi-hang").session(session)).andExpect(status().isOk());
             mvc.perform(get("/quan-ly/van-chuyen").session(session)).andExpect(status().isOk());
             mvc.perform(get("/quan-ly/san-pham/8").session(session)).andExpect(status().isOk());
             // Nhân viên bị chặn quyền sửa kể cả database cũ còn PRODUCT_WRITE.
@@ -68,12 +69,15 @@ class PhanQuyenTests {
             mvc.perform(get("/quan-ly/hoa-don").session(session)).andExpect(status().isOk());
             mvc.perform(post("/quan-ly/hoa-don").session(session)).andExpect(status().isForbidden());
             mvc.perform(get("/pos").session(session)).andExpect(status().isForbidden());
-            for(String path:new String[]{"/quan-ly/tra-hang","/quan-ly/tra-hang/1/xu-ly","/quan-ly/van-chuyen","/quan-ly/hoa-don/1/chuan-bi"}) {
+            for(String path:new String[]{"/quan-ly/tra-hang","/quan-ly/tra-hang/1/xu-ly","/quan-ly/doi-hang","/quan-ly/doi-hang/1/xu-ly","/quan-ly/van-chuyen","/quan-ly/hoa-don/1/chuan-bi"}) {
                 mvc.perform(post(path).session(session)).andExpect(status().isForbidden());
             }
+            mvc.perform(get("/quan-ly/doi-hang").session(session)).andExpect(status().isForbidden());
             when(service.layQuyen(2)).thenReturn(taoNguoiDung("Quản trị viên"));
             mvc.perform(get("/quan-ly/thong-ke").session(session)).andExpect(status().isOk());
             mvc.perform(get("/quan-ly/van-chuyen").session(session)).andExpect(status().isOk());
+            mvc.perform(get("/quan-ly/doi-hang").session(session)).andExpect(status().isOk());
+            mvc.perform(post("/quan-ly/doi-hang/1/xu-ly").session(session)).andExpect(status().isOk());
             mvc.perform(post("/quan-ly/van-chuyen/ghn/tinh-phi").session(session)).andExpect(status().isOk());
             mvc.perform(post("/quan-ly/hoa-don/1/xac-nhan-thanh-toan").session(session)).andExpect(status().isOk());
             mvc.perform(get("/quan-ly/san-pham").session(session)).andExpect(status().isForbidden());
@@ -89,6 +93,7 @@ class PhanQuyenTests {
             kh.setAttribute("khachHangOnlineDangNhap", 1);
             mvc.perform(get("/pos").session(kh)).andExpect(redirectedUrl("/login"));
             mvc.perform(get("/quan-ly/hoa-don")).andExpect(redirectedUrl("/login"));
+            mvc.perform(get("/quan-ly/doi-hang").session(kh)).andExpect(redirectedUrl("/login"));
             mvc.perform(get("/").session(kh)).andExpect(status().isOk());
         }
     }

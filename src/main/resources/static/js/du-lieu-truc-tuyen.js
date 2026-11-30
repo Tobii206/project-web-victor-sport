@@ -125,6 +125,7 @@
             else if (path === '/pos') can = ['san-pham', 'ton-kho', 'uu-dai', 'hoa-don', 'khach-hang'];
             else if (path === '/thanh-toan' || path === '/gio-hang') can = ['san-pham', 'ton-kho', 'uu-dai', 'gio-hang', 'dia-chi'];
             else if (path.startsWith('/don-hang') || path.startsWith('/don-vang-lai/')) can = ['hoa-don', 'van-chuyen'];
+            else if (/^\/doi-hang\/\d+$/.test(path)) can = ['doi-hang', 'hoa-don'];
             else if (path.startsWith('/tai-khoan/dia-chi')) can = ['dia-chi'];
             else if (path.startsWith('/tai-khoan')) can = ['khach-hang', 'nhan-vien', 'dia-chi'];
             else if (path.startsWith('/quan-ly/')) can = [path.split('/')[2], 'ton-kho', 'uu-dai'];
@@ -157,6 +158,8 @@
                 if (path === '/thanh-toan') { capNhatCheckout(doc);capNhatDiaChi(doc); }
                 else if (path.startsWith('/don-hang') || path.startsWith('/don-vang-lai/') || /^\/quan-ly\/hoa-don\/\d+$/.test(path)) {
                     thayCacVung(doc, 'main');if (window.VictorKhoiTaoQr) window.VictorKhoiTaoQr();
+                } else if (/^\/doi-hang\/\d+$/.test(path)) {
+                    thayCacVung(doc, 'main');
                 } else if (path === '/gio-hang') thayCacVung(doc, 'main');
                 else if (path.startsWith('/tai-khoan/dia-chi')) thayCacVung(doc, '.address-list');
                 else if (path === '/tai-khoan') thayCacVung(doc, '.account-layout');

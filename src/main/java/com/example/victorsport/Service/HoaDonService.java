@@ -15,6 +15,12 @@ public class HoaDonService {
     private GiaoHangGhnService giaoHangGhn;
     @org.springframework.beans.factory.annotation.Autowired
     private ChuongTrucTuyenService chuongTrucTuyen;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private SanPhamOnlineService sanPhamOnline;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private QrDemoService qrDemo;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private VnpaySandboxService vnpaySandbox;
     private void baoChuong(int id) { if(chuongTrucTuyen!=null) chuongTrucTuyen.donThayDoi(id); }
 
     private final JdbcTemplate jdbcTemplate;
@@ -248,6 +254,192 @@ public class HoaDonService {
         baoChuong(id);
     }
 
+    public boolean coTheSuaSanPhamDonChuaThanhToan(int id, Integer khachHang) {
+        var ds=khachHang==null?jdbcTemplate.queryForList("""
+            SELECT hd.id FROM hoa_don hd WHERE hd.id=? AND hd.loai_don=1 AND hd.trang_thai_hien_tai IN (1,2)
+              AND hd.ngay_thanh_toan IS NULL AND ISNULL(hd.xoa_mem,0)=0 AND NOT EXISTS(SELECT 1 FROM giao_dich_thanh_toan gd WHERE gd.id_hoa_don=hd.id
+                AND gd.trang_thai=N'thanh_cong' AND gd.so_tien>0 AND ISNULL(gd.xoa_mem,0)=0)
+              AND NOT EXISTS(SELECT 1 FROM van_don_ghn vd WHERE vd.id_hoa_don=hd.id AND vd.ma_van_don IS NOT NULL)
+            """,id):jdbcTemplate.queryForList("""
+            SELECT hd.id FROM hoa_don hd WHERE hd.id=? AND hd.id_khach_hang=? AND hd.loai_don=1 AND hd.trang_thai_hien_tai IN (1,2)
+              AND hd.ngay_thanh_toan IS NULL AND ISNULL(hd.xoa_mem,0)=0 AND NOT EXISTS(SELECT 1 FROM giao_dich_thanh_toan gd WHERE gd.id_hoa_don=hd.id
+                AND gd.trang_thai=N'thanh_cong' AND gd.so_tien>0 AND ISNULL(gd.xoa_mem,0)=0)
+              AND NOT EXISTS(SELECT 1 FROM van_don_ghn vd WHERE vd.id_hoa_don=hd.id AND vd.ma_van_don IS NOT NULL)
+            """,id,khachHang);
+        return !ds.isEmpty();
+    }
+
+    public List<Map<String,Object>> layMauCoTheChonSuaDon() {
+        var mau=jdbcTemplate.queryForList("""
+            SELECT ct.id,ct.id_san_pham,ct.gia_ban,ct.so_luong,sp.ten_san_pham,
+              CASE ct.doi_tuong WHEN 'NAM' THEN N'Nam' WHEN 'NU' THEN N'Nữ' ELSE N'Unisex' END AS ten_gioi_tinh,
+              ms.ten_mau_sac,kt.ten_kich_thuoc,
+              COALESCE(
+                (SELECT TOP 1 a.duong_dan_anh FROM anh_chi_tiet_san_pham a
+                 JOIN chi_tiet_san_pham cung_mau ON cung_mau.id=a.id_chi_tiet_san_pham
+                 WHERE cung_mau.id_san_pham=ct.id_san_pham AND cung_mau.id_mau_sac=ct.id_mau_sac
+                   AND ISNULL(a.xoa_mem,0)=0 AND ISNULL(cung_mau.xoa_mem,0)=0
+                 ORDER BY ISNULL(a.la_anh_dai_dien,0) DESC,a.id),
+                (SELECT TOP 1 a.duong_dan_anh FROM anh_chi_tiet_san_pham a
+                 JOIN chi_tiet_san_pham cung_san_pham ON cung_san_pham.id=a.id_chi_tiet_san_pham
+                 WHERE cung_san_pham.id_san_pham=ct.id_san_pham
+                   AND ISNULL(a.xoa_mem,0)=0 AND ISNULL(cung_san_pham.xoa_mem,0)=0
+                 ORDER BY ISNULL(a.la_anh_dai_dien,0) DESC,a.id)
+              ) AS anh_dai_dien
+            FROM chi_tiet_san_pham ct JOIN san_pham sp ON sp.id=ct.id_san_pham
+            JOIN mau_sac ms ON ms.id=ct.id_mau_sac JOIN kich_thuoc kt ON kt.id=ct.id_kich_thuoc
+            JOIN form_chan fc ON fc.id=ct.id_form_chan
+            WHERE ISNULL(ct.xoa_mem,0)=0 AND ISNULL(ct.trang_thai,1)=1 AND ISNULL(sp.xoa_mem,0)=0
+              AND ISNULL(sp.trang_thai_kinh_doanh,1)=1 AND ISNULL(ms.xoa_mem,0)=0 AND ISNULL(ms.trang_thai,1)=1
+              AND ISNULL(kt.xoa_mem,0)=0 AND ISNULL(kt.trang_thai,1)=1 AND ISNULL(fc.xoa_mem,0)=0 AND ISNULL(fc.trang_thai,1)=1
+            ORDER BY sp.ten_san_pham,ms.ten_mau_sac,kt.ten_kich_thuoc,ct.id
+            """);
+        for(var m:mau) GiaGiamSanPham.themGia(jdbcTemplate,m);
+        return mau;
+    }
+
+    public List<Map<String,Object>> nhomSanPhamCoTheChonSuaDon(List<Map<String,Object>> cacBienThe) {
+        var sanPham=new java.util.LinkedHashMap<Integer,Map<String,Object>>();
+        if(cacBienThe==null) return List.of();
+        for(var bienThe:cacBienThe) {
+            if(!(bienThe.get("id_san_pham") instanceof Number id)) continue;
+            var nhom=sanPham.computeIfAbsent(id.intValue(),key->{
+                var item=new java.util.LinkedHashMap<String,Object>();
+                item.put("id",key);item.put("ten_san_pham",bienThe.get("ten_san_pham"));
+                item.put("anh_dai_dien",bienThe.get("anh_dai_dien"));
+                return item;
+            });
+            if((nhom.get("anh_dai_dien")==null || nhom.get("anh_dai_dien").toString().isBlank())
+                    && bienThe.get("anh_dai_dien")!=null) nhom.put("anh_dai_dien",bienThe.get("anh_dai_dien"));
+        }
+        return new java.util.ArrayList<>(sanPham.values());
+    }
+
+    private record DongDonSua(int idDong,int idMau,int soLuong,BigDecimal giaGoc,BigDecimal giaSauGiam) {}
+
+    @Transactional
+    public void suaSanPhamDonChuaThanhToan(int id,Integer khachHang,Integer nhanVien,
+            List<Integer> dongIds,List<Integer> mauIds,List<Integer> soLuongs) {
+        if((khachHang==null)==(nhanVien==null)) throw new IllegalArgumentException("Không xác định được người sửa đơn.");
+        if(dongIds==null || mauIds==null || soLuongs==null || dongIds.size()!=mauIds.size() || dongIds.size()!=soLuongs.size()
+                || dongIds.isEmpty() || dongIds.size()>40) throw new IllegalArgumentException("Danh sách sản phẩm không hợp lệ.");
+        var donList=nhanVien!=null?jdbcTemplate.queryForList("""
+            SELECT * FROM hoa_don WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND loai_don=1 AND trang_thai_hien_tai IN (1,2) AND ISNULL(xoa_mem,0)=0
+              AND ngay_thanh_toan IS NULL
+              AND NOT EXISTS(SELECT 1 FROM giao_dich_thanh_toan gd WHERE gd.id_hoa_don=hoa_don.id AND gd.trang_thai=N'thanh_cong' AND gd.so_tien>0 AND ISNULL(gd.xoa_mem,0)=0)
+              AND NOT EXISTS(SELECT 1 FROM van_don_ghn vd WHERE vd.id_hoa_don=hoa_don.id AND vd.ma_van_don IS NOT NULL)
+            """,id):jdbcTemplate.queryForList("""
+            SELECT * FROM hoa_don WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND id_khach_hang=? AND loai_don=1 AND trang_thai_hien_tai IN (1,2) AND ISNULL(xoa_mem,0)=0
+              AND ngay_thanh_toan IS NULL
+              AND NOT EXISTS(SELECT 1 FROM giao_dich_thanh_toan gd WHERE gd.id_hoa_don=hoa_don.id AND gd.trang_thai=N'thanh_cong' AND gd.so_tien>0 AND ISNULL(gd.xoa_mem,0)=0)
+              AND NOT EXISTS(SELECT 1 FROM van_don_ghn vd WHERE vd.id_hoa_don=hoa_don.id AND vd.ma_van_don IS NOT NULL)
+            """,id,khachHang);
+        if(donList.isEmpty()) throw new IllegalArgumentException("Chỉ sửa được đơn online chưa thanh toán trước khi cửa hàng bắt đầu chuẩn bị hàng.");
+        var don=donList.get(0);
+        var cu=jdbcTemplate.queryForList("SELECT id,id_chi_tiet_san_pham,so_luong FROM hoa_don_chi_tiet WITH (UPDLOCK,HOLDLOCK) WHERE id_hoa_don=? AND ISNULL(xoa_mem,0)=0 ORDER BY id",id);
+        var oldById=new java.util.HashMap<Integer,Map<String,Object>>();var oldQty=new java.util.HashMap<Integer,Integer>();
+        for(var d:cu){int line=((Number)d.get("id")).intValue(),variant=((Number)d.get("id_chi_tiet_san_pham")).intValue(),qty=((Number)d.get("so_luong")).intValue();oldById.put(line,d);oldQty.merge(variant,qty,Integer::sum);}
+        var cacDong=new java.util.ArrayList<DongDonSua>();var wantedQty=new java.util.HashMap<Integer,Integer>();var usedLines=new java.util.HashSet<Integer>();
+        BigDecimal tongGoc=BigDecimal.ZERO,tongSauDot=BigDecimal.ZERO;
+        for(int i=0;i<dongIds.size();i++){
+            Integer line=dongIds.get(i),variant=mauIds.get(i),qty=soLuongs.get(i);
+            if(line==null || variant==null || qty==null || qty<0 || qty>100 || line<0) throw new IllegalArgumentException("Số lượng và mẫu sản phẩm không hợp lệ.");
+            if(line>0 && (!oldById.containsKey(line) || !usedLines.add(line))) throw new IllegalArgumentException("Một sản phẩm trong đơn đã thay đổi. Vui lòng tải lại trang.");
+            if(qty==0) continue;
+            var dsMau=jdbcTemplate.queryForList("""
+                SELECT ct.id,ct.id_san_pham,ct.gia_ban,ct.so_luong FROM chi_tiet_san_pham ct WITH (UPDLOCK,HOLDLOCK)
+                JOIN san_pham sp ON sp.id=ct.id_san_pham JOIN mau_sac ms ON ms.id=ct.id_mau_sac
+                JOIN kich_thuoc kt ON kt.id=ct.id_kich_thuoc JOIN form_chan fc ON fc.id=ct.id_form_chan
+                WHERE ct.id=? AND ISNULL(ct.xoa_mem,0)=0 AND ISNULL(ct.trang_thai,1)=1 AND ISNULL(sp.xoa_mem,0)=0
+                  AND ISNULL(sp.trang_thai_kinh_doanh,1)=1 AND ISNULL(ms.xoa_mem,0)=0 AND ISNULL(ms.trang_thai,1)=1
+                  AND ISNULL(kt.xoa_mem,0)=0 AND ISNULL(kt.trang_thai,1)=1 AND ISNULL(fc.xoa_mem,0)=0 AND ISNULL(fc.trang_thai,1)=1
+                """,variant);
+            if(dsMau.isEmpty()) throw new IllegalArgumentException("Mẫu sản phẩm đã ngừng bán. Vui lòng chọn size/màu khác.");
+            BigDecimal base=(BigDecimal)dsMau.get(0).get("gia_ban");var promotion=GiaGiamSanPham.tinhGia(jdbcTemplate,variant,base);
+            cacDong.add(new DongDonSua(line,variant,qty,base,promotion.giaSauGiam()));wantedQty.merge(variant,qty,Integer::sum);
+            tongGoc=tongGoc.add(base.multiply(BigDecimal.valueOf(qty)));tongSauDot=tongSauDot.add(promotion.giaSauGiam().multiply(BigDecimal.valueOf(qty)));
+        }
+        if(cacDong.isEmpty()) throw new IllegalArgumentException("Đơn phải còn ít nhất một sản phẩm.");
+        BigDecimal phi=don.get("phi_van_chuyen") instanceof BigDecimal n?n:BigDecimal.ZERO;
+        BigDecimal giamPhieu=BigDecimal.ZERO,giamPhi=BigDecimal.ZERO;
+        if(don.get("id_phieu_giam_gia") instanceof Number couponId){
+            var voucher=jdbcTemplate.queryForList("SELECT * FROM phieu_giam_gia WHERE id=? AND ISNULL(xoa_mem,0)=0",couponId.intValue());
+            if(voucher.isEmpty()) throw new IllegalArgumentException("Phiếu giảm giá của đơn không còn hợp lệ. Vui lòng liên hệ cửa hàng để cập nhật.");
+            var p=voucher.get(0);BigDecimal min=p.get("hoa_don_toi_thieu") instanceof BigDecimal n?n:BigDecimal.ZERO;
+            if(tongGoc.compareTo(min)<0) throw new IllegalArgumentException("Sản phẩm mới không còn đủ điều kiện phiếu giảm giá. Hãy chọn thêm sản phẩm hoặc liên hệ cửa hàng.");
+            if(sanPhamOnline==null) throw new IllegalStateException("Chưa tải được quy tắc phiếu giảm giá.");
+            if(sanPhamOnline.laPhieuFreeship(p)){
+                String diaChi=java.util.Objects.toString(don.get("dia_chi_khach_hang"),"");String tinh=diaChi.substring(diaChi.lastIndexOf(',')+1).trim();
+                if(sanPhamOnline.laFreeshipNoiThanh(p)&&!sanPhamOnline.laHaNoi(tinh)) throw new IllegalArgumentException("Phiếu freeship không áp dụng cho khu vực giao hàng hiện tại.");
+                giamPhi=sanPhamOnline.tinhGiamPhieu(p,phi).min(phi);
+            } else giamPhieu=sanPhamOnline.tinhGiamPhieu(p,tongGoc).min(tongSauDot);
+        }
+        BigDecimal canThu=tongSauDot.subtract(giamPhieu).add(phi).subtract(giamPhi);
+        if(canThu.signum()<0 || canThu.precision()-canThu.scale()>16) throw new IllegalArgumentException("Tổng tiền sau khi sửa không hợp lệ.");
+        var paymentProvider=jdbcTemplate.queryForList("""
+            SELECT TOP 1 pt.nha_cung_cap FROM giao_dich_thanh_toan gd JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
+            WHERE gd.id_hoa_don=? AND ISNULL(gd.xoa_mem,0)=0 ORDER BY gd.id DESC
+            """,id);
+        String nhaCungCap=paymentProvider.isEmpty()?"":java.util.Objects.toString(paymentProvider.get(0).get("nha_cung_cap"),"");
+        boolean thanhToanQr=Set.of("QR_DEMO","VNPAY_SANDBOX","VietQR").contains(nhaCungCap);
+        if(thanhToanQr && canThu.signum()<=0) throw new IllegalArgumentException("Tổng thanh toán QR phải lớn hơn 0.");
+        if(thanhToanQr && canThu.stripTrailingZeros().scale()>0) throw new IllegalArgumentException("Tổng tiền QR phải là số đồng nguyên.");
+        // Trả lại toàn bộ số lượng đang giữ trước, rồi giữ tồn theo danh sách mới trong cùng transaction.
+        for(var e:oldQty.entrySet()) if(jdbcTemplate.update("UPDATE chi_tiet_san_pham SET so_luong=ISNULL(so_luong,0)+? WHERE id=? AND ISNULL(so_luong,0)<=2147483647-?",e.getValue(),e.getKey(),e.getValue())!=1) throw new IllegalArgumentException("Không thể hoàn tồn kho cũ. Vui lòng tải lại đơn.");
+        for(var e:wantedQty.entrySet()) if(jdbcTemplate.update("""
+            UPDATE ct SET so_luong=ct.so_luong-? FROM chi_tiet_san_pham ct JOIN san_pham sp ON sp.id=ct.id_san_pham
+            WHERE ct.id=? AND ct.so_luong>=? AND ISNULL(ct.xoa_mem,0)=0 AND ISNULL(ct.trang_thai,1)=1 AND ISNULL(sp.xoa_mem,0)=0 AND ISNULL(sp.trang_thai_kinh_doanh,1)=1
+            """,e.getValue(),e.getKey(),e.getValue())!=1) throw new IllegalArgumentException("Size/màu mới không đủ tồn kho. Chọn lại sản phẩm khác.");
+        for(var d:cu) jdbcTemplate.update("UPDATE hoa_don_chi_tiet SET xoa_mem=1 WHERE id=? AND id_hoa_don=?",d.get("id"),id);
+        for(var d:cacDong){if(d.idDong()>0) jdbcTemplate.update("UPDATE hoa_don_chi_tiet SET id_chi_tiet_san_pham=?,so_luong=?,don_gia=?,xoa_mem=0 WHERE id=? AND id_hoa_don=?",d.idMau(),d.soLuong(),d.giaGoc(),d.idDong(),id);else jdbcTemplate.update("INSERT INTO hoa_don_chi_tiet(id_hoa_don,id_chi_tiet_san_pham,so_luong,don_gia) VALUES(?,?,?,?)",id,d.idMau(),d.soLuong(),d.giaGoc());}
+        // tong_tien_giam is a persisted computed column in the schema; SQL Server derives it from these totals.
+        jdbcTemplate.update("UPDATE hoa_don SET tong_tien=?,tong_tien_sau_giam=?,nguoi_cap_nhat=?,ngay_cap_nhat=SYSDATETIME() WHERE id=?",tongGoc,canThu,nhanVien,id);
+        capNhatGiaoDichChuaThanhToan(id,don,canThu);
+        String actor=nhanVien==null?"khach_hang":"nhan_vien";int actorId=nhanVien==null?khachHang:nhanVien;
+        jdbcTemplate.update("INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,nguoi_cap_nhat,nguoi_thuc_hien,loai_nguoi_thuc_hien) VALUES(?,?,?,?,?,?)",
+            id,don.get("trang_thai_hien_tai"),"Đã cập nhật sản phẩm, size/màu và số lượng của đơn chưa thanh toán.",nhanVien,actorId,actor);
+        baoChuong(id);
+    }
+
+    private void capNhatGiaoDichChuaThanhToan(int id,Map<String,Object> don,BigDecimal canThu){
+        var tx=jdbcTemplate.queryForList("""
+            SELECT TOP 1 gd.id,gd.id_phuong_thuc_thanh_toan,gd.ma_tham_chieu,gd.duong_dan_thanh_toan,gd.thoi_gian_het_han,pt.nha_cung_cap
+            FROM giao_dich_thanh_toan gd JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
+            WHERE gd.id_hoa_don=? AND ISNULL(gd.xoa_mem,0)=0 ORDER BY gd.id DESC
+            """,id);
+        if(tx.isEmpty()) return;
+        var last=tx.get(0);String provider=java.util.Objects.toString(last.get("nha_cung_cap"),"");
+        jdbcTemplate.update("UPDATE giao_dich_thanh_toan SET trang_thai=N'da_huy',thoi_gian_cap_nhat=SYSDATETIME(),ghi_chu=N'Đơn hàng được chỉnh sửa trước thanh toán; giao dịch cũ không còn hiệu lực' WHERE id_hoa_don=? AND trang_thai IN (N'cho_thanh_toan',N'khoi_tao') AND ISNULL(xoa_mem,0)=0",id);
+        if("QR_DEMO".equals(provider)) {if(qrDemo==null)throw new IllegalArgumentException("Không khởi tạo lại được mã QR. Hãy liên hệ cửa hàng.");qrDemo.taoGiaoDich(id,canThu);return;}
+        if("VNPAY_SANDBOX".equals(provider)){if(vnpaySandbox==null)throw new IllegalArgumentException("Không khởi tạo lại được thanh toán. Hãy liên hệ cửa hàng.");vnpaySandbox.taoGiaoDich(id,canThu);return;}
+        String url=java.util.Objects.toString(last.get("duong_dan_thanh_toan"),"");
+        if("VietQR".equals(provider)){
+            if(url.isBlank()) throw new IllegalArgumentException("Không tạo lại được mã QR. Hãy liên hệ cửa hàng.");
+            String updated=url.replaceAll("([?&]amount=)[^&]*","$1"+canThu.toBigInteger());
+            String maMoi=java.util.Objects.toString(last.get("ma_tham_chieu"),"HD"+id)+"-"+java.util.UUID.randomUUID().toString().substring(0,8);
+            String addInfo=java.net.URLEncoder.encode(maMoi,java.nio.charset.StandardCharsets.UTF_8);
+            updated=updated.replaceAll("([?&]addInfo=)[^&]*","$1"+addInfo);
+            jdbcTemplate.update("INSERT INTO giao_dich_thanh_toan(id_hoa_don,id_phuong_thuc_thanh_toan,so_tien,trang_thai,ma_tham_chieu,duong_dan_thanh_toan,thoi_gian_het_han,ghi_chu) VALUES(?,?,?,N'cho_thanh_toan',?,?,DATEADD(MINUTE,30,SYSDATETIME()),N'QR chuyển khoản được làm mới sau khi cập nhật đơn')",id,last.get("id_phuong_thuc_thanh_toan"),canThu,maMoi,updated);return;
+        }
+        jdbcTemplate.update("INSERT INTO giao_dich_thanh_toan(id_hoa_don,id_phuong_thuc_thanh_toan,so_tien,trang_thai,ghi_chu) VALUES(?,?,?,N'cho_thanh_toan',N'Cập nhật số tiền cần thu sau khi sửa đơn')",id,last.get("id_phuong_thuc_thanh_toan"),canThu);
+    }
+
+    /** Lấy trang thanh toán của giao dịch mới nhất sau khi sửa đơn chưa thanh toán. */
+    public String duongDanThanhToanMoi(int id) {
+        var ds=jdbcTemplate.queryForList("""
+            SELECT TOP 1 pt.nha_cung_cap FROM giao_dich_thanh_toan gd
+            JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
+            WHERE gd.id_hoa_don=? AND ISNULL(gd.xoa_mem,0)=0 ORDER BY gd.id DESC
+            """,id);
+        if(ds.isEmpty()) return null;
+        return switch(java.util.Objects.toString(ds.get(0).get("nha_cung_cap"),"")) {
+            case "QR_DEMO" -> "/thanh-toan/qr-demo/"+id;
+            case "VietQR" -> "/thanh-toan/qr/"+id;
+            case "VNPAY_SANDBOX" -> "/thanh-toan/vnpay/"+id;
+            default -> null;
+        };
+    }
+
     @Transactional
     public void suaDiaChiGiaoHang(int id, int nhanVien, String ten, String sdt, String diaChi, Integer tinh, Integer xa) {
         suaDiaChiGiaoHang(id, nhanVien, null, ten, sdt, diaChi, tinh, xa);
@@ -462,7 +654,12 @@ public class HoaDonService {
 
     public List<Map<String, Object>> laySanPhamTrongHoaDon(Integer idHoaDon) {
         String sql = """
-                SELECT ct.doi_tuong, CASE ct.doi_tuong WHEN 'NAM' THEN N'Nam' WHEN 'NU' THEN N'Nữ' ELSE N'Unisex' END AS ten_gioi_tinh, sp.ma_san_pham, sp.ten_san_pham, ms.ten_mau_sac, kt.ten_kich_thuoc,
+                SELECT ct.id AS id_chi_tiet_san_pham,ct.id_san_pham,ct.doi_tuong, CASE ct.doi_tuong WHEN 'NAM' THEN N'Nam' WHEN 'NU' THEN N'Nữ' ELSE N'Unisex' END AS ten_gioi_tinh, sp.ma_san_pham, sp.ten_san_pham, ms.ten_mau_sac, kt.ten_kich_thuoc,
+                       (SELECT TOP 1 a.duong_dan_anh FROM anh_chi_tiet_san_pham a
+                        JOIN chi_tiet_san_pham hinh_ct ON hinh_ct.id=a.id_chi_tiet_san_pham
+                        WHERE hinh_ct.id_san_pham=ct.id_san_pham AND hinh_ct.id_mau_sac=ct.id_mau_sac
+                          AND ISNULL(a.xoa_mem,0)=0 AND ISNULL(hinh_ct.xoa_mem,0)=0
+                        ORDER BY ISNULL(a.la_anh_dai_dien,0) DESC,a.id) AS anh_dai_dien,
                        hdct.id AS id_dong, hdct.so_luong, hdct.don_gia, hdct.thanh_tien
                 FROM hoa_don_chi_tiet hdct
                 LEFT JOIN chi_tiet_san_pham ct ON ct.id = hdct.id_chi_tiet_san_pham
@@ -473,6 +670,35 @@ public class HoaDonService {
                 ORDER BY hdct.id
                 """;
         return jdbcTemplate.queryForList(sql, idHoaDon);
+    }
+
+    public List<Map<String, Object>> laySanPhamDaDoi(Integer idHoaDon) {
+        return jdbcTemplate.queryForList("""
+                SELECT r.ma_yeu_cau, r.ngay_cap_nhat AS ngay_doi,
+                       sp.ten_san_pham,
+                       CASE newv.doi_tuong WHEN 'NAM' THEN N'Nam' WHEN 'NU' THEN N'Nữ' ELSE N'Unisex' END AS ten_gioi_tinh,
+                       oldms.ten_mau_sac AS mau_cu, oldkt.ten_kich_thuoc AS size_cu,
+                       newms.ten_mau_sac AS mau_moi, newkt.ten_kich_thuoc AS size_moi,
+                       l.so_luong,
+                       (SELECT TOP 1 a.duong_dan_anh
+                        FROM anh_chi_tiet_san_pham a
+                        JOIN chi_tiet_san_pham hinh_ct ON hinh_ct.id=a.id_chi_tiet_san_pham
+                        WHERE hinh_ct.id_san_pham=newv.id_san_pham AND hinh_ct.id_mau_sac=newv.id_mau_sac
+                          AND ISNULL(a.xoa_mem,0)=0 AND ISNULL(hinh_ct.xoa_mem,0)=0
+                        ORDER BY ISNULL(a.la_anh_dai_dien,0) DESC,a.id) AS anh_dai_dien
+                FROM yeu_cau_doi_hang r
+                JOIN chi_tiet_doi_hang l ON l.id_yeu_cau=r.id
+                JOIN hoa_don_chi_tiet oldct ON oldct.id=l.id_hoa_don_chi_tiet
+                JOIN chi_tiet_san_pham oldv ON oldv.id=oldct.id_chi_tiet_san_pham
+                JOIN san_pham sp ON sp.id=oldv.id_san_pham
+                JOIN chi_tiet_san_pham newv ON newv.id=l.id_chi_tiet_san_pham_moi
+                LEFT JOIN mau_sac oldms ON oldms.id=oldv.id_mau_sac
+                LEFT JOIN kich_thuoc oldkt ON oldkt.id=oldv.id_kich_thuoc
+                LEFT JOIN mau_sac newms ON newms.id=newv.id_mau_sac
+                LEFT JOIN kich_thuoc newkt ON newkt.id=newv.id_kich_thuoc
+                WHERE r.id_hoa_don=? AND r.trang_thai='DA_DOI_HANG'
+                ORDER BY r.ngay_cap_nhat,r.id,l.id
+                """, idHoaDon);
     }
 
     public List<Map<String,Object>> layLichSu(int idHoaDon) {

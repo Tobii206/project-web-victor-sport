@@ -1,0 +1,115 @@
+.exchange-completed-card {
+    margin-top: 18px;
+    border-color: #bfe8d3;
+    background: linear-gradient(145deg, #fff 45%, #f3fbf6);
+}
+
+.exchange-completed-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.exchange-completed-heading h2,
+.exchange-completed-heading h3 {
+    margin: 0;
+}
+
+.exchange-completed-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #e9f8ef;
+    color: #17804a;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.exchange-completed-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    align-items: center;
+    padding: 18px 0;
+    border-top: 1px solid #e4f0e8;
+}
+
+.exchange-completed-product {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.exchange-completed-product img {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.exchange-completed-name {
+    display: block;
+    color: #172f51;
+    font-weight: 700;
+}
+
+.exchange-completed-variants {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 7px;
+    color: #61758e;
+    font-size: 14px;
+}
+
+.exchange-completed-variants span {
+    padding: 4px 9px;
+    border: 1px solid #e1e8f0;
+    border-radius: 999px;
+    background: #fff;
+}
+
+.exchange-completed-variants .exchange-new-variant {
+    border-color: #c7ead5;
+    background: #effaf3;
+    color: #167647;
+    font-weight: 700;
+}
+
+.exchange-completed-meta {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    color: #71839a;
+    font-size: 12px;
+}
+
+@media (max-width: 520px) {
+    .exchange-completed-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .exchange-completed-item {
+        grid-template-columns: 1fr;
+    }
+
+    .exchange-completed-product img {
+        width: 56px;
+        height: 56px;
+    }
+
+    .exchange-completed-meta {
+        grid-column: auto;
+    }
+}

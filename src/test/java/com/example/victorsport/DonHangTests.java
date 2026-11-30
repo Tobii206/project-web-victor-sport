@@ -15,6 +15,54 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class DonHangTests {
+    @Test void khachSuaHangPhaiDungCsrfVaChiSuaDonCuaMinh() throws Exception {
+        var service=mock(HoaDonService.class);var mvc=MockMvcBuilders.standaloneSetup(new DonHangController(service)).build();var s=khach();
+        mvc.perform(post("/don-hang/10/san-pham").session(s).param("idDong","41").param("idMau","501").param("soLuong","2"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+        s.setAttribute("csrfSuaNhanHang","token");
+        mvc.perform(post("/don-hang/10/san-pham").session(s).param("csrf","token").param("idDong","41").param("idMau","501").param("soLuong","2"))
+                .andExpect(redirectedUrl("/don-hang/10")).andExpect(flash().attributeExists("success"));
+        verify(service).suaSanPhamDonChuaThanhToan(10,7,null,List.of(41),List.of(501),List.of(2));
+    }
+
+    @Test void suaDonQrMoGiaoDichMoiDeQuetVaChoXacNhanThanhToan() throws Exception {
+        var service=mock(HoaDonService.class);
+        when(service.duongDanThanhToanMoi(10)).thenReturn("/thanh-toan/qr-demo/10");
+        var mvc=MockMvcBuilders.standaloneSetup(new DonHangController(service)).build();var s=khach();
+        s.setAttribute("csrfSuaNhanHang","token");
+        mvc.perform(post("/don-hang/10/san-pham").session(s).param("csrf","token")
+                        .param("idDong","41").param("idMau","501").param("soLuong","2"))
+                .andExpect(redirectedUrl("/thanh-toan/qr-demo/10"))
+                .andExpect(flash().attributeExists("success"));
+        verify(service).suaSanPhamDonChuaThanhToan(10,7,null,List.of(41),List.of(501),List.of(2));
+        verify(service).duongDanThanhToanMoi(10);
+    }
+
+    @Test void loiLayDuongDanQrSauKhiLuuKhongBaoNhamLaLuuDonThatBai() throws Exception {
+        var service=mock(HoaDonService.class);
+        when(service.duongDanThanhToanMoi(10)).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("lookup failed"));
+        var mvc=MockMvcBuilders.standaloneSetup(new DonHangController(service)).build();var s=khach();
+        s.setAttribute("csrfSuaNhanHang","token");
+
+        mvc.perform(post("/don-hang/10/san-pham").session(s).param("csrf","token")
+                        .param("idDong","41").param("idMau","501").param("soLuong","2"))
+                .andExpect(redirectedUrl("/don-hang/10"))
+                .andExpect(flash().attributeExists("success"))
+                .andExpect(flash().attributeCount(1));
+        verify(service).suaSanPhamDonChuaThanhToan(10,7,null,List.of(41),List.of(501),List.of(2));
+    }
+
+    @Test void nhanVienVaAdminDuocSuaSanPhamDonChuaThanhToan() throws Exception {
+        var service=mock(HoaDonService.class);var mvc=MockMvcBuilders.standaloneSetup(new HoaDonController(service)).build();
+        var staff=nhanVien("Nhân viên");((NguoiDungDangNhap)staff.getAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP)).themChucNang("ORDER_WRITE");
+        mvc.perform(post("/quan-ly/hoa-don/10/san-pham").session(staff).param("idDong","41").param("idMau","501").param("soLuong","2"))
+                .andExpect(redirectedUrl("/quan-ly/hoa-don/10")).andExpect(flash().attributeExists("success"));
+        mvc.perform(post("/quan-ly/hoa-don/10/san-pham").session(nhanVien("Quản trị viên")).param("idDong","41").param("idMau","501").param("soLuong","2"))
+                .andExpect(redirectedUrl("/quan-ly/hoa-don/10")).andExpect(flash().attributeExists("success"));
+        verify(service,times(2)).suaSanPhamDonChuaThanhToan(10,null,2,List.of(41),List.of(501),List.of(2));
+    }
+
     @Test void suaThongTinNhanHangDungChuDonVaMaPhien() throws Exception {
         var service = mock(HoaDonService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new DonHangController(service)).build();

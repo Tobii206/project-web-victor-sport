@@ -27,7 +27,7 @@ public class TraHangController {
     private void model(Model m,HttpSession s,boolean admin){
         if(s.getAttribute("csrfTraHang")==null)s.setAttribute("csrfTraHang",UUID.randomUUID().toString());
         m.addAttribute("csrfTraHang",s.getAttribute("csrfTraHang"));m.addAttribute("quanTri",admin);
-        m.addAttribute("baseTra",admin?"/quan-ly/tra-hang":"/tra-hang");m.addAttribute("activeMenu","tra-hang");
+        m.addAttribute("baseTra",admin?"/quan-ly/tra-hang":"/tra-hang");m.addAttribute("baseDoi",admin?"/quan-ly/doi-hang":"/doi-hang");m.addAttribute("activeMenu","tra-hang");
         m.addAttribute("trangThaiTra",TraHangService.TRANG_THAI);m.addAttribute("nganHang",TraHangService.NGAN_HANG);
     }
     private void csrf(HttpSession s,String v){if(v==null||v.isBlank()||!v.equals(s.getAttribute("csrfTraHang")))throw new ResponseStatusException(HttpStatus.FORBIDDEN);}
@@ -71,6 +71,14 @@ public class TraHangController {
         try{var q=quyen(service.idHoaDon(id),false,s,m);service.khachXuLy(id,q,action,f.get("hangVanChuyen"),f.get("maVanDon"));flash.addFlashAttribute("success","Đã cập nhật yêu cầu trả hàng.");}
         catch(IllegalArgumentException ex){flash.addFlashAttribute("error",ex.getMessage());}
         catch(DataAccessException ex){flash.addFlashAttribute("error","Chưa cập nhật được yêu cầu. Vui lòng thử lại.");}
+        return "redirect:/tra-hang/"+id;
+    }
+    @PostMapping("/tra-hang/{id}/tai-khoan")
+    public String capNhatTaiKhoan(@PathVariable int id,@RequestParam Map<String,String> f,HttpSession s,Model m,RedirectAttributes flash){
+        csrf(s,f.get("csrf"));
+        try{var q=quyen(service.idHoaDon(id),false,s,m);service.capNhatTaiKhoanHoan(id,q,f);flash.addFlashAttribute("success","Đã cập nhật thông tin tài khoản nhận hoàn tiền.");}
+        catch(IllegalArgumentException ex){flash.addFlashAttribute("error",ex.getMessage());flash.addFlashAttribute("formTaiKhoan",f);}
+        catch(DataAccessException ex){flash.addFlashAttribute("error","Chưa cập nhật được thông tin tài khoản. Vui lòng thử lại.");flash.addFlashAttribute("formTaiKhoan",f);}
         return "redirect:/tra-hang/"+id;
     }
     @GetMapping("/quan-ly/tra-hang")

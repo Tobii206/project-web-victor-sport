@@ -47,7 +47,8 @@ public class PhanQuyenInterceptor implements HandlerInterceptor {
                     || duongDan.endsWith("/thu-tien-cod") || duongDan.endsWith("/giao-khach-vang-lai")
                     || duongDan.endsWith("/chuan-bi") || duongDan.endsWith("/gui-hang")) duocTruyCap = nguoiDung.isXuLyDonHang();
         }
-        else if (thuocMuc(duongDan, "/quan-ly/tra-hang") || thuocMuc(duongDan, "/quan-ly/van-chuyen")) duocTruyCap = nguoiDung.isXuLyDonHang();
+        else if (thuocMuc(duongDan, "/quan-ly/tra-hang") || thuocMuc(duongDan, "/quan-ly/doi-hang")
+                || thuocMuc(duongDan, "/quan-ly/van-chuyen")) duocTruyCap = nguoiDung.isXuLyDonHang();
         else if (thuocMuc(duongDan, "/quan-ly/dot-giam-gia") || thuocMuc(duongDan, "/quan-ly/phieu-giam-gia")) {
             duocTruyCap = nguoiDung.isQuanLy() || (chiXem && duongDan.matches("/quan-ly/(dot-giam-gia|phieu-giam-gia)(/[0-9]+)?"));
         }

@@ -3,6 +3,7 @@ package com.example.victorsport;
 import com.example.victorsport.Config.TraHangConfig;
 import com.example.victorsport.Service.TraHangService;
 import com.example.victorsport.Service.TraHangService.Quyen;
+import com.example.victorsport.Service.DoiHangService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.env.StandardEnvironment;
@@ -41,7 +42,7 @@ class TraHangSqlServerTests {
         return id;
     }
     static MockMultipartFile png() throws Exception {var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",out);return new MockMultipartFile("minhChung","anh.png","image/png",out.toByteArray());}
-    static Map<String,String> form(){return new HashMap<>(Map.of("maTao",UUID.randomUUID().toString(),"lyDo","Sai size","hinhThuc","TAI_CUA_HANG","phuongThuc","CASH"));}
+    static Map<String,String> form(){return new HashMap<>(Map.of("maTao",UUID.randomUUID().toString(),"lyDo","Sản phẩm bị lỗi","hinhThuc","TAI_CUA_HANG","phuongThuc","CASH"));}
     static void duyetTatCa(TraHangService s,int yc,Quyen nv){
         var f=new HashMap<String,String>();for(var d:jdbc.queryForList("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",yc))f.put("duyet_"+d.get("id"),"1");
         s.quanTri(yc,nv,"duyet",f);
@@ -52,19 +53,19 @@ class TraHangSqlServerTests {
             int row=jdbc.queryForObject("SELECT id FROM hoa_don_chi_tiet WHERE id_hoa_don=?",Integer.class,hd);
             var f=form();int yc=s.tao(hd,kh,Map.of(row,1),f,List.of(photo));assertEquals(yc,s.tao(hd,kh,Map.of(row,1),f,List.of(photo)));
             assertThrows(IllegalArgumentException.class,()->s.tao(hd,kh,Map.of(row,1),form(),List.of(photo)));
-            assertThrows(IllegalArgumentException.class,()->s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66")));
+            assertThrows(IllegalArgumentException.class,()->s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46")));
             duyetTatCa(s,yc,nv);s.quanTri(yc,nv,"nhan-hang",Map.of());s.quanTri(yc,nv,"kiem-tra",Map.of());
             int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc);
             s.quanTri(yc,nv,"duyet-hoan",Map.of("ghiChu","Hàng còn nguyên và đạt kiểm tra","nhap_"+line,"1","loi_"+line,"0","duyet_"+line,"1"));
-            assertEquals(0,new BigDecimal("66").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));
-            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66"));s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66"));
+            assertEquals(0,new BigDecimal("46").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));
+            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46"));s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46"));
             assertEquals(tonTruoc+1,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));
             assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM giao_dich_hoan_tien WHERE id_yeu_cau=?",Integer.class,yc));
             assertEquals(5,jdbc.queryForObject("SELECT trang_thai_hien_tai FROM hoa_don WHERE id=?",Integer.class,hd));
             assertEquals(1,jdbc.queryForObject("SELECT so_luong_da_tra FROM hoa_don_chi_tiet WHERE id=?",Integer.class,row));
             assertThrows(IllegalArgumentException.class,()->s.tao(hd,kh,Map.of(row,3),form(),List.of(photo)));
             int yc2=s.tao(hd,kh,Map.of(row,2),form(),List.of(photo));
-            assertEquals(0,new BigDecimal("134").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc2)));
+            assertEquals(0,new BigDecimal("94").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc2)));
             var lichSuDon=new com.example.victorsport.Service.HoaDonService(jdbc).layLichSu(hd);
             var cacBuoc=lichSuDon.stream().filter(r->r.get("id_yeu_cau") instanceof Number id&&id.intValue()==yc).map(r->r.get("trang_thai_tra_hang")).toList();
             assertEquals(List.of("CHO_XAC_NHAN","DA_XAC_NHAN","DA_NHAN_HANG","DANG_KIEM_TRA","DA_DUYET_HOAN_TRA","DA_HOAN_TIEN"),cacBuoc);
@@ -75,26 +76,43 @@ class TraHangSqlServerTests {
             return null;});
         assertEquals(tonTruoc,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));
     }
+    @Test void luongDoiHangCapNhatBienTheVaChanTraTrungSoLuong() {
+        var targetRows=jdbc.queryForList("""
+            SELECT TOP 1 v.id FROM chi_tiet_san_pham old JOIN chi_tiet_san_pham v
+              ON v.id_san_pham=old.id_san_pham AND v.doi_tuong=old.doi_tuong
+            WHERE old.id=? AND v.id<>old.id AND v.gia_ban=old.gia_ban AND v.trang_thai=1
+              AND ISNULL(v.xoa_mem,0)=0 AND ISNULL(v.so_luong,0)>0 ORDER BY v.so_luong DESC
+            """,variant);
+        Assumptions.assumeFalse(targetRows.isEmpty(),"DB cần có một biến thể cùng sản phẩm/cùng giá để thử đổi hàng.");
+        int target=((Number)targetRows.get(0).get("id")).intValue();int oldBefore=jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant),newBefore=jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,target);
+        tx.execute(status->{status.setRollbackOnly();int hd=taoDon();var guest=new Quyen(null,true,null);var staff=new Quyen(null,false,admin);var exchanges=new DoiHangService(jdbc);var returns=new TraHangService(jdbc);int invoiceLine=jdbc.queryForObject("SELECT id FROM hoa_don_chi_tiet WHERE id_hoa_don=?",Integer.class,hd);
+            var f=new HashMap<String,String>();f.put("maTao",UUID.randomUUID().toString());f.put("lyDo","Sai size");f.put("hinhThuc","GUI_HANG");f.put("sl_"+invoiceLine,"1");f.put("ctsp_"+invoiceLine,String.valueOf(target));int request=exchanges.tao(hd,guest,List.of(invoiceLine),f);
+            assertEquals(oldBefore,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));assertEquals(newBefore,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,target));
+            exchanges.staffAction(request,staff,"chap-nhan","");assertEquals(newBefore-1,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,target));exchanges.khachXuLy(request,guest,"gui-hang","GHN","GHN123456");exchanges.staffAction(request,staff,"nhan-hang","");exchanges.staffAction(request,staff,"hoan-tat","");
+            assertEquals("DA_DOI_HANG",jdbc.queryForObject("SELECT trang_thai FROM yeu_cau_doi_hang WHERE id=?",String.class,request));assertEquals(oldBefore+1,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));assertEquals(newBefore-1,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,target));assertEquals(1,jdbc.queryForObject("SELECT so_luong_da_tra FROM hoa_don_chi_tiet WHERE id=?",Integer.class,invoiceLine));
+            var detail=exchanges.chiTiet(request,guest);assertFalse(((List<?>)detail.get("lichSuDoi")).isEmpty());var returnForm=returns.form(hd,guest);assertEquals(2,((Number)((Map<?,?>)((List<?>)returnForm.get("dong")).get(0)).get("con_tra")).intValue());assertEquals(request,jdbc.queryForObject("SELECT TOP 1 id_yeu_cau_doi_hang FROM lich_su_hoa_don WHERE ghi_chu LIKE ? ORDER BY id DESC",Integer.class,"%DH"+String.format(Locale.ROOT,"%06d",request)+"%"));return null;});
+        assertEquals(oldBefore,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));assertEquals(newBefore,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,target));
+    }
     @Test void yeuCauCuDuKienVndNguyenVaKhongSuaTienDaHoanTruocDo() throws Exception {
         var photo=png();tx.execute(status->{status.setRollbackOnly();int hd=taoDon();var kh=new Quyen(null,true,null);var nv=new Quyen(null,false,admin);var s=new TraHangService(jdbc);
             int row=jdbc.queryForObject("SELECT id FROM hoa_don_chi_tiet WHERE id_hoa_don=?",Integer.class,hd);
             int yc=s.tao(hd,kh,Map.of(row,1),form(),List.of(photo));
             int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc);
-            jdbc.update("UPDATE chi_tiet_tra_hang SET so_tien_hoan=66.66 WHERE id=?",line);jdbc.update("UPDATE yeu_cau_tra_hang SET so_tien_hoan=66.66 WHERE id=?",yc);
-            var preview=(Map<?,?>)s.chiTiet(yc,nv).get("yeuCau");assertEquals(0,new BigDecimal("66").compareTo((BigDecimal)preview.get("so_tien_hoan")));
-            assertEquals(0,new BigDecimal("66.66").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));
+            jdbc.update("UPDATE chi_tiet_tra_hang SET so_tien_hoan=46.53 WHERE id=?",line);jdbc.update("UPDATE yeu_cau_tra_hang SET so_tien_hoan=46.53 WHERE id=?",yc);
+            var preview=(Map<?,?>)s.chiTiet(yc,nv).get("yeuCau");assertEquals(0,new BigDecimal("46").compareTo((BigDecimal)preview.get("so_tien_hoan")));
+            assertEquals(0,new BigDecimal("46.53").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));
             duyetTatCa(s,yc,nv);s.quanTri(yc,nv,"nhan-hang",Map.of());s.quanTri(yc,nv,"kiem-tra",Map.of());
-            s.quanTri(yc,nv,"duyet-hoan",Map.of("duyet_"+line,"1","nhap_"+line,"1","loi_"+line,"0","ghiChu","Hàng nguyên vẹn đạt kiểm tra"));s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66"));
+            s.quanTri(yc,nv,"duyet-hoan",Map.of("duyet_"+line,"1","nhap_"+line,"1","loi_"+line,"0","ghiChu","Hàng nguyên vẹn đạt kiểm tra"));s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46"));
             // Mô phỏng một giao dịch lịch sử đã chi tiền lẻ: các yêu cầu tiếp theo phải trừ đúng tiền thực chi.
-            jdbc.update("UPDATE chi_tiet_tra_hang SET so_tien_hoan=66.66 WHERE id=?",line);jdbc.update("UPDATE yeu_cau_tra_hang SET so_tien_hoan=66.66 WHERE id=?",yc);
-            jdbc.update("UPDATE giao_dich_hoan_tien SET so_tien=66.66 WHERE id_yeu_cau=?",yc);jdbc.update("UPDATE hoa_don SET tong_tien_da_hoan=66.66 WHERE id=?",hd);
+            jdbc.update("UPDATE chi_tiet_tra_hang SET so_tien_hoan=46.53 WHERE id=?",line);jdbc.update("UPDATE yeu_cau_tra_hang SET so_tien_hoan=46.53 WHERE id=?",yc);
+            jdbc.update("UPDATE giao_dich_hoan_tien SET so_tien=46.53 WHERE id_yeu_cau=?",yc);jdbc.update("UPDATE hoa_don SET tong_tien_da_hoan=46.53 WHERE id=?",hd);
             int yc2=s.tao(hd,kh,Map.of(row,2),form(),List.of(photo));
-            assertEquals(0,new BigDecimal("133").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc2)));
+            assertEquals(0,new BigDecimal("93").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc2)));
             int line2=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc2);
             duyetTatCa(s,yc2,nv);s.quanTri(yc2,nv,"nhan-hang",Map.of());s.quanTri(yc2,nv,"kiem-tra",Map.of());
-            s.quanTri(yc2,nv,"duyet-hoan",Map.of("duyet_"+line2,"1","nhap_"+line2,"2","loi_"+line2,"0","ghiChu","Hàng nguyên vẹn đạt kiểm tra"));s.quanTri(yc2,nv,"hoan-tien",Map.of("soTien","133"));
-            assertEquals(0,new BigDecimal("199.66").compareTo(jdbc.queryForObject("SELECT tong_tien_da_hoan FROM hoa_don WHERE id=?",BigDecimal.class,hd)));
-            assertEquals(0,new BigDecimal("66.66").compareTo(jdbc.queryForObject("SELECT so_tien FROM giao_dich_hoan_tien WHERE id_yeu_cau=?",BigDecimal.class,yc)));
+            s.quanTri(yc2,nv,"duyet-hoan",Map.of("duyet_"+line2,"1","nhap_"+line2,"2","loi_"+line2,"0","ghiChu","Hàng nguyên vẹn đạt kiểm tra"));s.quanTri(yc2,nv,"hoan-tien",Map.of("soTien","93"));
+            assertEquals(0,new BigDecimal("139.53").compareTo(jdbc.queryForObject("SELECT tong_tien_da_hoan FROM hoa_don WHERE id=?",BigDecimal.class,hd)));
+            assertEquals(0,new BigDecimal("46.53").compareTo(jdbc.queryForObject("SELECT so_tien FROM giao_dich_hoan_tien WHERE id_yeu_cau=?",BigDecimal.class,yc)));
             return null;});
     }
     @Test void chiHoanVaNhapKhoDongDuocTickTrenSqlServer() throws Exception {
@@ -108,10 +126,10 @@ class TraHangSqlServerTests {
             int yc=s.tao(hd,kh,Map.of(row,1,row2,1),form(),List.of(photo));
             int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=? AND id_hoa_don_chi_tiet=?",Integer.class,yc,row);
             s.quanTri(yc,nv,"duyet",Map.of("duyet_"+line,"1","ghiChu","Chỉ sản phẩm thứ nhất đủ điều kiện trả"));
-            assertEquals(0,new BigDecimal("66").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));
+            assertEquals(0,new BigDecimal("46").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));
             s.quanTri(yc,nv,"nhan-hang",Map.of());s.quanTri(yc,nv,"kiem-tra",Map.of());
             s.quanTri(yc,nv,"duyet-hoan",Map.of("duyet_"+line,"1","nhap_"+line,"1","loi_"+line,"0","ghiChu","Sản phẩm nguyên vẹn đạt kiểm tra"));
-            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66"));
+            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46"));
             assertEquals(ton+1,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));
             assertEquals(ton2,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,other));
             assertEquals(0,jdbc.queryForObject("SELECT so_luong_da_tra FROM hoa_don_chi_tiet WHERE id=?",Integer.class,row2));
@@ -140,7 +158,7 @@ class TraHangSqlServerTests {
             duyetTatCa(s,yc,nv);s.quanTri(yc,nv,"nhan-hang",Map.of());s.quanTri(yc,nv,"kiem-tra",Map.of());
             int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc);
             s.quanTri(yc,nv,"duyet-hoan",Map.of("ghiChu","Hàng nguyên vẹn đạt kiểm tra","nhap_"+line,"1","loi_"+line,"0","duyet_"+line,"1"));
-            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66"));
+            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46"));
             assertEquals(idNv,jdbc.queryForObject("SELECT id_nhan_vien FROM giao_dich_hoan_tien WHERE id_yeu_cau=?",Integer.class,yc));
             var history=new com.example.victorsport.Service.HoaDonService(jdbc).layLichSu(hd);
             var tenNv=jdbc.queryForObject("SELECT ten_nhan_vien FROM nhan_vien WHERE id=?",String.class,idNv);
@@ -157,10 +175,10 @@ class TraHangSqlServerTests {
         var photo=png();tx.execute(status->{status.setRollbackOnly();int hd=taoDon();var kh=new Quyen(null,true,null);var nv=new Quyen(null,false,admin);var s=new TraHangService(jdbc);
             int row=jdbc.queryForObject("SELECT id FROM hoa_don_chi_tiet WHERE id_hoa_don=?",Integer.class,hd);
             int ton=jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant);
-            int yc=s.tao(hd,kh,Map.of(row,3),form(),List.of(photo));int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc);
+            int yc=s.tao(hd,kh,Map.of(row,3),form(),List.of(photo));assertEquals(0,new BigDecimal("140").compareTo(jdbc.queryForObject("SELECT so_tien_hoan FROM yeu_cau_tra_hang WHERE id=?",BigDecimal.class,yc)));int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc);
             duyetTatCa(s,yc,nv);s.quanTri(yc,nv,"nhan-hang",Map.of());s.quanTri(yc,nv,"kiem-tra",Map.of());
             s.quanTri(yc,nv,"duyet-hoan",Map.of("duyet_"+line,"1","nhap_"+line,"1","loi_"+line,"2","ghiChu","Một đôi đạt và hai đôi lỗi cần tách riêng"));
-            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","200"));
+            s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","140"));
             assertEquals(ton+1,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));
             assertEquals(2,jdbc.queryForObject("SELECT so_luong FROM san_pham_hoan_tra WHERE id_chi_tiet_tra=?",Integer.class,line));
             assertEquals(3,jdbc.queryForObject("SELECT so_luong_da_tra FROM hoa_don_chi_tiet WHERE id=?",Integer.class,row));return null;});
@@ -171,7 +189,7 @@ class TraHangSqlServerTests {
             int row=jdbc.queryForObject("SELECT id FROM hoa_don_chi_tiet WHERE id_hoa_don=?",Integer.class,hd);
             int yc=s.tao(hd,kh,Map.of(row,1),form(),List.of(photo));duyetTatCa(s,yc,nv);s.quanTri(yc,nv,"nhan-hang",Map.of());s.quanTri(yc,nv,"kiem-tra",Map.of());
             int line=jdbc.queryForObject("SELECT id FROM chi_tiet_tra_hang WHERE id_yeu_cau=?",Integer.class,yc);
-            s.quanTri(yc,nv,"duyet-hoan",Map.of("ghiChu","Sản phẩm lỗi không thể nhập kho bán","nhap_"+line,"0","loi_"+line,"1","duyet_"+line,"1"));s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","66"));
+            s.quanTri(yc,nv,"duyet-hoan",Map.of("ghiChu","Sản phẩm lỗi không thể nhập kho bán","nhap_"+line,"0","loi_"+line,"1","duyet_"+line,"1"));s.quanTri(yc,nv,"hoan-tien",Map.of("soTien","46"));
             assertEquals(ton,jdbc.queryForObject("SELECT so_luong FROM chi_tiet_san_pham WHERE id=?",Integer.class,variant));
             assertEquals(1,jdbc.queryForObject("SELECT so_luong FROM san_pham_hoan_tra WHERE id_chi_tiet_tra=?",Integer.class,line));assertFalse(s.hangLoi(nv).isEmpty());
             assertFalse(((List<?>)s.danhSach(nv,"","DA_HOAN_TIEN",1).get("danhSach")).isEmpty());

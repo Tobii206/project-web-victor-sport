@@ -75,6 +75,6 @@ class ChuongTrucTuyenTests {
         assertFalse(kenh.get(0).noiDung.get(1).contains("khach-hang"));
         assertFalse(kenh.get(0).noiDung.get(1).contains("nhan-vien"));
         assertTrue(kenh.get(1).noiDung.get(1).contains("nhan-vien"));
-        service.donThayDoi(9);doi();assertEquals(2,kenh.get(0).tin.get());assertEquals(2,kenh.get(1).tin.get());
+        service.donThayDoi(9);doi();assertEquals(2,kenh.get(0).tin.get());assertEquals(3,kenh.get(1).tin.get());
     }
 }

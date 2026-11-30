@@ -98,7 +98,7 @@ class DonChoTests {
         gioHang.themHoacCapNhat(new SanPhamTrongGio(1, "SP1", "Giày", "Trắng", "40", 2, 5, BigDecimal.TEN));
 
         assertEquals(20, service.thanhToan(gioHang, yeuCau, nhanVien, 20).intValue());
-        verify(jdbc).update(contains("trang_thai_hien_tai = 5"), eq(20));
+        verify(jdbc).update(contains("trang_thai_hien_tai = ?"), eq(5), eq(0), eq(20));
         verify(jdbc, times(1)).update(contains("UPDATE chi_tiet_san_pham"), eq(2), eq(2), eq(1));
         verify(jdbc, never()).queryForObject(contains("INSERT INTO hoa_don"), eq(Integer.class), eq(2), anyString(), eq(2));
     }

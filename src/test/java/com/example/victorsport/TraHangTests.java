@@ -17,10 +17,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class TraHangTests {
     private static final Quyen KH=new Quyen(7,false,null),ADMIN=new Quyen(null,false,2);
-    private static final BigDecimal AMOUNT=new BigDecimal("66");
+    private static final BigDecimal AMOUNT=new BigDecimal("46");
     private Map<String,Object> hd(){var d=new HashMap<String,Object>();d.put("id",10);d.put("loai_don",1);d.put("trang_thai_hien_tai",5);d.put("con_han",1);d.put("tong_tien_sau_giam",new BigDecimal("230"));d.put("phi_van_chuyen",new BigDecimal("30"));d.put("da_thu",new BigDecimal("230"));d.put("tong_tien_da_hoan",BigDecimal.ZERO);return d;}
     private Map<String,Object> dong(){return new HashMap<>(Map.of("id",20,"so_luong",3,"so_luong_da_tra",0,"don_gia",new BigDecimal("100"),"id_chi_tiet_san_pham",50));}
-    private Map<String,Object> yc(String tt){return new HashMap<>(Map.of("id",8,"id_hoa_don",10,"trang_thai",tt,"so_tien_hoan",AMOUNT,"phuong_thuc_hoan","CASH","hinh_thuc_tra","GUI_HANG","ly_do","Sai size"));}
+    private Map<String,Object> yc(String tt){return new HashMap<>(Map.of("id",8,"id_hoa_don",10,"trang_thai",tt,"so_tien_hoan",AMOUNT,"phuong_thuc_hoan","CASH","hinh_thuc_tra","GUI_HANG","ly_do","Sản phẩm bị lỗi"));}
     private Map<String,Object> dongTra(int dat,int loi){return new HashMap<>(Map.of("id",21,"id_hoa_don_chi_tiet",20,"id_chi_tiet_san_pham",50,"so_luong",1,"so_luong_nhap",dat,"so_luong_loi",loi,"duoc_duyet",true,"so_tien_hoan",AMOUNT));}
     private JdbcTemplate jdbc(String state){
         var j=mock(JdbcTemplate.class);
@@ -34,12 +34,12 @@ class TraHangTests {
         when(j.queryForObject(contains("INSERT INTO yeu_cau_tra_hang"),eq(Integer.class),any(Object[].class))).thenReturn(8);
         when(j.update(anyString(),any(Object[].class))).thenReturn(1);return j;
     }
-    private Map<String,String> form(){return new HashMap<>(Map.of("maTao",UUID.randomUUID().toString(),"lyDo","Sai size","hinhThuc","GUI_HANG","phuongThuc","CASH"));}
+    private Map<String,String> form(){return new HashMap<>(Map.of("maTao",UUID.randomUUID().toString(),"lyDo","Sản phẩm bị lỗi","hinhThuc","GUI_HANG","phuongThuc","CASH"));}
     private MockMultipartFile png() throws Exception {var image=new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB);var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"png",out);return new MockMultipartFile("minhChung","anh.png","image/png",out.toByteArray());}
     @Test void phanBoTienSauGiamKhongVuotThucTraVaTraTungPhanKhongMatTienLe(){
         var rows=List.of(dong());var p=TraHangService.phanBo(rows,new BigDecimal("200"));BigDecimal sum=BigDecimal.ZERO;
         for(int i=0;i<3;i++)sum=sum.add(TraHangService.tienTra(p.get(20),i,1,3));
-        assertEquals(0,sum.compareTo(new BigDecimal("200")));assertEquals(AMOUNT,TraHangService.tienTra(p.get(20),0,1,3));
+        assertEquals(0,sum.compareTo(new BigDecimal("200")));assertEquals(new BigDecimal("66"),TraHangService.tienTra(p.get(20),0,1,3));
         assertEquals(0,TraHangService.tienTra(p.get(20),0,3,3).compareTo(sum));
     }
     @Test void nhieuDongVaNhieuLanTraLuonKhopNganSach(){
@@ -63,14 +63,20 @@ class TraHangTests {
     }
     @Test void xemYeuCauCuCoTienLeChiChuanHoaDuKienKhongSuaGiaoDichDaHoan(){
         for(String state:List.of("CHO_XAC_NHAN","DA_HOAN_TIEN")){
-            var j=jdbc(state);var y=yc(state);y.put("so_tien_hoan",new BigDecimal("4380000"));
+            var j=jdbc(state);var h=hd();h.put("tong_tien_sau_giam",new BigDecimal("4380000"));h.put("phi_van_chuyen",BigDecimal.ZERO);h.put("da_thu",new BigDecimal("4380000"));
+            when(j.queryForList(contains("FROM hoa_don hd"),eq(10))).thenReturn(List.of(h));
+            when(j.queryForList(contains("FROM hoa_don hd"),eq(10),eq(7))).thenReturn(List.of(h));
+            var y=yc(state);y.put("so_tien_hoan",new BigDecimal("4380000"));
             when(j.queryForMap(contains("SELECT * FROM yeu_cau_tra_hang"),eq(8))).thenReturn(y);
-            var a=dongTra(0,0);a.put("so_tien_hoan",new BigDecimal("2049615.39"));var b=dongTra(0,0);b.put("id",22);b.put("so_tien_hoan",new BigDecimal("2330384.61"));
+            var a=dongTra(0,0);a.put("so_tien_hoan",new BigDecimal("2049615.39"));var b=dongTra(0,0);b.put("id",22);b.put("id_hoa_don_chi_tiet",30);b.put("so_tien_hoan",new BigDecimal("2330384.61"));
             when(j.queryForList(contains("FROM chi_tiet_tra_hang ct"),eq(8))).thenReturn(List.of(a,b));
+            var lineA=Map.<String,Object>of("id",20,"so_luong",1,"so_luong_da_tra",0,"don_gia",new BigDecimal("2190000"),"id_chi_tiet_san_pham",50,"tien_da_hoan",BigDecimal.ZERO);
+            var lineB=Map.<String,Object>of("id",30,"so_luong",1,"so_luong_da_tra",0,"don_gia",new BigDecimal("2490000"),"id_chi_tiet_san_pham",51,"tien_da_hoan",BigDecimal.ZERO);
+            when(j.queryForList(contains("FROM hoa_don_chi_tiet ct"),eq(10))).thenReturn(List.of(lineA,lineB));
             var model=new TraHangService(j).chiTiet(8,ADMIN);
             var rows=(List<Map<String,Object>>)model.get("dongTra");
-            assertEquals(0,((BigDecimal)rows.get(0).get("so_tien_hoan")).compareTo(new BigDecimal(state.equals("CHO_XAC_NHAN")?"2049615":"2049615.39")));
-            assertEquals(0,((BigDecimal)rows.get(1).get("so_tien_hoan")).compareTo(new BigDecimal(state.equals("CHO_XAC_NHAN")?"2330385":"2330384.61")));
+            assertEquals(0,((BigDecimal)rows.get(0).get("so_tien_hoan")).compareTo(new BigDecimal(state.equals("CHO_XAC_NHAN")?"1434730":"2049615.39")));
+            assertEquals(0,((BigDecimal)rows.get(1).get("so_tien_hoan")).compareTo(new BigDecimal(state.equals("CHO_XAC_NHAN")?"1631270":"2330384.61")));
             verify(j,never()).update(anyString(),any(Object[].class));
         }
     }
@@ -80,10 +86,12 @@ class TraHangTests {
         assertThrows(IllegalArgumentException.class,()->TraHangService.tienTra(AMOUNT,1,3,3));
         assertThrows(IllegalArgumentException.class,()->TraHangService.phanBo(List.of(dong()),new BigDecimal("301")));
     }
-    @Test void taoYeuCauChiChotTienHangKhongHoanPhiShip() throws Exception {
-        var j=jdbc("CHO_XAC_NHAN");assertEquals(8,new TraHangService(j).tao(10,KH,Map.of(20,1),form(),List.of(png())));
+    @Test void taoYeuCauChiHoan70PhanTramTienHangKhongHoanPhiShip() throws Exception {
+        var j=jdbc("CHO_XAC_NHAN");var h=hd();h.put("tong_tien_sau_giam",new BigDecimal("230"));h.put("da_thu",new BigDecimal("230"));
+        when(j.queryForList(contains("FROM hoa_don hd"),eq(10))).thenReturn(List.of(h));when(j.queryForList(contains("FROM hoa_don hd"),eq(10),eq(7))).thenReturn(List.of(h));
+        assertEquals(8,new TraHangService(j).tao(10,KH,Map.of(20,1),form(),List.of(png())));
         var args=org.mockito.ArgumentCaptor.forClass(Object[].class);verify(j).queryForObject(contains("INSERT INTO yeu_cau_tra_hang"),eq(Integer.class),args.capture());
-        assertEquals(AMOUNT,args.getValue()[9]);
+        assertEquals(new BigDecimal("46"),args.getValue()[9]);
         verify(j,never()).update(contains("UPDATE chi_tiet_san_pham"),any(Object[].class));
         verify(j,never()).update(contains("INSERT INTO giao_dich_hoan_tien"),any(Object[].class));
     }
@@ -126,9 +134,28 @@ class TraHangTests {
         var f=form();f.putAll(Map.of("phuongThuc","BANK","nganHang","Bank fake","soTaiKhoan","123456","chuTaiKhoan","<script>"));
         assertThrows(IllegalArgumentException.class,()->new TraHangService(j).tao(10,KH,Map.of(20,1),f,List.of(fake)));verify(j,never()).update(anyString(),any(Object[].class));
     }
+    @Test void khachCapNhatTaiKhoanHoanKhiYeuCauConChoXuLyVaGhiLichSu(){
+        var j=jdbc("CHO_XAC_NHAN");var y=yc("CHO_XAC_NHAN");y.put("phuong_thuc_hoan","BANK");y.put("ngan_hang","BIDV");y.put("so_tai_khoan","1234567890");y.put("chu_tai_khoan","NGUYEN VAN A");
+        when(j.queryForMap(contains("SELECT * FROM yeu_cau_tra_hang"),eq(8))).thenReturn(y);
+        when(j.queryForMap(contains("SELECT hd.id,hd.trang_thai_hien_tai"),eq(8))).thenReturn(Map.of("id",10,"trang_thai_hien_tai",5));
+        var f=Map.of("xacNhanTaiKhoan","1","nganHang","MB Bank","soTaiKhoan","9876543210","chuTaiKhoan","Nguyen  Van B");
+        new TraHangService(j).capNhatTaiKhoanHoan(8,KH,f);
+        verify(j).update(contains("UPDATE yeu_cau_tra_hang SET ngan_hang=?"),eq("MB Bank"),eq("9876543210"),eq("NGUYEN VAN B"),eq(8));
+        verify(j).update(contains("INSERT INTO lich_su_tra_hang"),eq(8),eq("CHO_XAC_NHAN"),contains("cập nhật thông tin tài khoản"),eq(7),isNull());
+        verify(j).update(contains("INSERT INTO lich_su_hoa_don"),eq(10),eq(5),contains("Trả hàng TH000008"),isNull(),eq(7),eq("khach_hang"));
+    }
+    @Test void taiKhoanHoanBatBuocXacNhanVaBiKhoaSauKhiDaGuiHang(){
+        var j=jdbc("CHO_XAC_NHAN");var y=yc("CHO_XAC_NHAN");y.put("phuong_thuc_hoan","BANK");y.put("ngan_hang","BIDV");y.put("so_tai_khoan","1234567890");y.put("chu_tai_khoan","NGUYEN VAN A");
+        when(j.queryForMap(contains("SELECT * FROM yeu_cau_tra_hang"),eq(8))).thenReturn(y);
+        var f=Map.of("nganHang","MB Bank","soTaiKhoan","9876543210","chuTaiKhoan","NGUYEN VAN B");
+        assertThrows(IllegalArgumentException.class,()->new TraHangService(j).capNhatTaiKhoanHoan(8,KH,f));
+        y.put("trang_thai","DANG_GUI_HANG");
+        assertThrows(IllegalArgumentException.class,()->new TraHangService(j).capNhatTaiKhoanHoan(8,KH,Map.of("xacNhanTaiKhoan","1","nganHang","MB Bank","soTaiKhoan","9876543210","chuTaiKhoan","NGUYEN VAN B")));
+        verify(j,never()).update(contains("UPDATE yeu_cau_tra_hang SET ngan_hang=?"),any(Object[].class));
+    }
     @Test void khongTheBoQuaBuocDeHoanTien(){
         for(String state:List.of("CHO_XAC_NHAN","DA_XAC_NHAN","DANG_GUI_HANG","DA_NHAN_HANG","DANG_KIEM_TRA","DA_HUY","TU_CHOI")){
-            var j=jdbc(state);assertThrows(IllegalArgumentException.class,()->new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66")));verify(j,never()).update(anyString(),any(Object[].class));
+            var j=jdbc(state);assertThrows(IllegalArgumentException.class,()->new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46")));verify(j,never()).update(anyString(),any(Object[].class));
         }
     }
     @Test void tuChoiCanLyDoVaKhongCongKho(){
@@ -165,14 +192,14 @@ class TraHangTests {
         assertThrows(IllegalArgumentException.class,()->s.quanTri(8,ADMIN,"duyet",Map.of("duyet_21","1")));
         verify(j,never()).update(anyString(),any(Object[].class));
         s.quanTri(8,ADMIN,"duyet",Map.of("duyet_21","1","ghiChu","Sản phẩm còn lại không đủ điều kiện trả"));
-        verify(j).update(contains("SET duoc_duyet=?"),eq(1),eq(21),eq(8));verify(j).update(contains("SET duoc_duyet=?"),eq(0),eq(22),eq(8));
+        verify(j).update(contains("SET duoc_duyet=?"),eq(1),eq(AMOUNT),eq(21),eq(8));verify(j).update(contains("SET duoc_duyet=?"),eq(0),eq(BigDecimal.ZERO),eq(22),eq(8));
         verify(j).update(contains("UPDATE yeu_cau_tra_hang SET so_tien_hoan"),eq(AMOUNT),eq(8));
         verify(j,never()).update(contains("UPDATE chi_tiet_san_pham"),any(Object[].class));
     }
     @Test void sanPhamKhongDuyetKhongDuocHoanTienVaKhongCongKho(){
         var j=jdbc("DA_DUYET_HOAN_TRA");var bo=dongTra(1,0);bo.put("id",22);bo.put("id_hoa_don_chi_tiet",30);bo.put("id_chi_tiet_san_pham",51);bo.put("duoc_duyet",false);
         when(j.queryForList(contains("FROM chi_tiet_tra_hang ct"),eq(8))).thenReturn(List.of(dongTra(1,0),bo));
-        new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66"));
+        new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46"));
         verify(j).update(contains("UPDATE chi_tiet_san_pham"),eq(1),eq(50),eq(1));
         verify(j,never()).update(contains("UPDATE chi_tiet_san_pham"),anyInt(),eq(51),anyInt());
         verify(j,never()).update(contains("UPDATE hoa_don_chi_tiet SET so_luong_da_tra"),anyInt(),eq(30),anyInt(),anyInt());
@@ -185,30 +212,30 @@ class TraHangTests {
     }
     @Test void saiSoTienVaMaGiaoDichTrungKhongHoan(){
         var j=jdbc("DA_DUYET_HOAN_TRA");var s=new TraHangService(j);
-        for(String v:List.of("-1","65","67","abc","66.5"))assertThrows(IllegalArgumentException.class,()->s.quanTri(8,ADMIN,"hoan-tien",Map.of("soTien",v)));
+        for(String v:List.of("-1","45","47","abc","46.5"))assertThrows(IllegalArgumentException.class,()->s.quanTri(8,ADMIN,"hoan-tien",Map.of("soTien",v)));
         when(j.queryForList(contains("SELECT id FROM giao_dich_hoan_tien"),eq(8),eq("PC-TH000008"))).thenReturn(List.of(Map.of("id",1)));
-        assertThrows(IllegalArgumentException.class,()->s.quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66")));verify(j,never()).update(anyString(),any(Object[].class));
+        assertThrows(IllegalArgumentException.class,()->s.quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46")));verify(j,never()).update(anyString(),any(Object[].class));
     }
     @Test void hoanHangDatNhapLaiKhoMotLanVaKhongDoiTrangThaiGiaoHang(){
-        var j=jdbc("DA_DUYET_HOAN_TRA");new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66"));
+        var j=jdbc("DA_DUYET_HOAN_TRA");new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46"));
         verify(j).update(contains("UPDATE chi_tiet_san_pham"),eq(1),eq(50),eq(1));
         verify(j).update(contains("UPDATE hoa_don_chi_tiet SET so_luong_da_tra"),eq(1),eq(20),eq(10),eq(1));
         verify(j).update(contains("INSERT INTO giao_dich_hoan_tien"),eq(8),eq(10),eq(AMOUNT),eq("CASH"),eq("PC-TH000008"),eq(2));
         verify(j,never()).update(contains("SET trang_thai_hien_tai"),any(Object[].class));
-        var done=jdbc("DA_HOAN_TIEN");new TraHangService(done).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66"));verify(done,never()).update(anyString(),any(Object[].class));
+        var done=jdbc("DA_HOAN_TIEN");new TraHangService(done).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46"));verify(done,never()).update(anyString(),any(Object[].class));
     }
     @Test void maPhieuChiTuDienCaChuyenKhoanVaCoTheDungMaNganHang(){
         for(String ma:List.of("", "BANK-12345")){
             var j=jdbc("DA_DUYET_HOAN_TRA");var y=yc("DA_DUYET_HOAN_TRA");y.put("phuong_thuc_hoan","BANK");
             when(j.queryForMap(contains("SELECT * FROM yeu_cau_tra_hang"),eq(8))).thenReturn(y);
-            new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66","maGiaoDich",ma));
+            new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46","maGiaoDich",ma));
             verify(j).update(contains("INSERT INTO giao_dich_hoan_tien"),eq(8),eq(10),eq(AMOUNT),eq("BANK"),eq(ma.isBlank()?"PC-TH000008":ma),eq(2));
         }
     }
     @Test void hangLoiTachRiengKhongCongKhoBan(){
         var j=jdbc("DA_DUYET_HOAN_TRA");when(j.queryForList(contains("FROM chi_tiet_tra_hang ct"),eq(8))).thenReturn(List.of(dongTra(0,1)));
-        new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","66"));
-        verify(j).update(contains("INSERT INTO san_pham_hoan_tra"),eq(21),eq(50),eq(1),eq("Sai size"));
+        new TraHangService(j).quanTri(8,ADMIN,"hoan-tien",Map.of("soTien","46"));
+        verify(j).update(contains("INSERT INTO san_pham_hoan_tra"),eq(21),eq(50),eq(1),eq("Sản phẩm bị lỗi"));
         verify(j,never()).update(contains("UPDATE chi_tiet_san_pham"),any(Object[].class));
     }
     @Test void anhMinhChungKhongDuocXemBangTaiKhoanKhac(){
@@ -228,9 +255,19 @@ class TraHangTests {
         var session=new MockHttpSession();session.setAttribute("nguoiDungDangNhap",nv);session.setAttribute("csrfTraHang","token");
         mvc.perform(post("/quan-ly/tra-hang/8/xu-ly").session(session).param("csrf","sai").param("action","hoan-tien")).andExpect(status().isForbidden());
         verifyNoInteractions(s);
-        mvc.perform(post("/quan-ly/tra-hang/8/xu-ly").session(session).param("csrf","token").param("action","hoan-tien").param("soTien","66"))
+        mvc.perform(post("/quan-ly/tra-hang/8/xu-ly").session(session).param("csrf","token").param("action","hoan-tien").param("soTien","46"))
             .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/quan-ly/tra-hang/8"));
-        verify(s).quanTri(eq(8),eq(new Quyen(null,false,3)),eq("hoan-tien"),argThat(f->"66".equals(f.get("soTien"))));
+        verify(s).quanTri(eq(8),eq(new Quyen(null,false,3)),eq("hoan-tien"),argThat(f->"46".equals(f.get("soTien"))));
+    }
+    @Test void capNhatTaiKhoanKhachCanCsrfVaChiCapNhatYeuCauCuaMinh() throws Exception {
+        var s=mock(TraHangService.class);when(s.idHoaDon(8)).thenReturn(10);var mvc=MockMvcBuilders.standaloneSetup(new TraHangController(s)).build();
+        var session=new MockHttpSession();session.setAttribute("khachHangOnlineDangNhap",7);session.setAttribute("csrfTraHang","token");
+        mvc.perform(post("/tra-hang/8/tai-khoan").session(session).param("csrf","sai")).andExpect(status().isForbidden());
+        verifyNoInteractions(s);
+        mvc.perform(post("/tra-hang/8/tai-khoan").session(session).param("csrf","token").param("xacNhanTaiKhoan","1")
+                .param("nganHang","MB Bank").param("soTaiKhoan","9876543210").param("chuTaiKhoan","NGUYEN VAN B"))
+            .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/tra-hang/8"));
+        verify(s).capNhatTaiKhoanHoan(eq(8),eq(KH),argThat(f->"1".equals(f.get("xacNhanTaiKhoan"))&&"9876543210".equals(f.get("soTaiKhoan"))));
     }
     @Test void khachVangLaiPhaiCoPhienTraCuuDungDon() throws Exception {
         var s=mock(TraHangService.class);when(s.idHoaDon(8)).thenReturn(10);
