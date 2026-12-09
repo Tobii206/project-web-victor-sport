@@ -9,16 +9,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class FreeshipNoiThanhTests {
-    @Test void chiHienPhieuNoiThanhKhiGiaoHaNoi() {
-        var service=spy(new SanPhamOnlineService(mock(JdbcTemplate.class)));
-        var noiThanh=Map.<String,Object>of("id",1,"ten_phieu_giam_gia","Freeship nội thành","ap_dung_van_chuyen",true,"chi_ap_dung_ha_noi",true);
-        var toanQuoc=Map.<String,Object>of("id",2,"ten_phieu_giam_gia","Freeship toàn quốc","ap_dung_van_chuyen",true,"chi_ap_dung_ha_noi",false);
-        var gia=new BigDecimal("1000000");var phi=new BigDecimal("50000");
-        doReturn(List.of(noiThanh,toanQuoc)).when(service).layPhieuKhaDung(gia,true,phi);
-        assertEquals(List.of(toanQuoc),service.layPhieuKhaDung(gia,true,phi,"Hải Phòng"));
-        assertEquals(List.of(noiThanh,toanQuoc),service.layPhieuKhaDung(gia,true,phi,"Thành phố Hà Nội"));
-        assertEquals(List.of(toanQuoc),service.layPhieuKhaDung(gia,true,phi,null));
-        assertFalse(service.laHaNoi("Hà Nội, Hải Phòng"));
+    @Test void chiTraVePhieuGiamTienHangVaSqlLoaiBoGiamVanChuyen() {
+        var jdbc=mock(JdbcTemplate.class);var service=new SanPhamOnlineService(jdbc);
+        var goods=new HashMap<String,Object>(Map.of("id",1,"ten_phieu_giam_gia","Giảm tiền hàng","ap_dung_van_chuyen",false,"loai_phieu_giam_gia",true,"gia_tri_giam_gia",new BigDecimal("10000")));
+        when(jdbc.queryForList(contains("ISNULL(ap_dung_van_chuyen,0)=0"),any(BigDecimal.class))).thenReturn(List.of(goods));
+        var list=service.layPhieuKhaDung(new BigDecimal("100000"),true,new BigDecimal("5000"));
+        assertEquals(1,list.size());assertFalse((Boolean)list.get(0).get("freeship"));
     }
     @Test void guiTrucTiepPhieuNoiThanhNgoaiHaNoiKhongDuocTruLuotHayTaoHoaDon() {
         var jdbc=mock(JdbcTemplate.class);var service=spy(new SanPhamOnlineService(jdbc));
@@ -29,7 +25,7 @@ class FreeshipNoiThanhTests {
         when(jdbc.queryForList(contains("FROM phieu_giam_gia WITH"),eq(3),any()))
             .thenReturn(List.of(Map.of("ten_phieu_giam_gia","Freeship nội thành","ap_dung_van_chuyen",true,"chi_ap_dung_ha_noi",true,"loai_phieu_giam_gia",true,"gia_tri_giam_gia",new BigDecimal("30000"))));
         var loi=assertThrows(IllegalArgumentException.class,()->service.datHang(Map.of(9,1),null,"An","0900000001","Số 10, Hải Phòng",false,"COD",3,new BigDecimal("1000000")));
-        assertTrue(loi.getMessage().contains("chỉ áp dụng"));
+        assertTrue(loi.getMessage().contains("không còn được hỗ trợ"));
         verify(jdbc,never()).update(contains("so_luong_su_dung=so_luong_su_dung-1"),anyInt());
         verify(jdbc,never()).queryForObject(contains("INSERT INTO hoa_don"),eq(Integer.class),any(Object[].class));
     }

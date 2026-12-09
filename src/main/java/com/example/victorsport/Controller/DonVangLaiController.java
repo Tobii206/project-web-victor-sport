@@ -41,11 +41,11 @@ public class DonVangLaiController {
         m.addAttribute("sanPham",service.laySanPhamTrongHoaDon(id));m.addAttribute("lichSu",service.layLichSu(id));
         return "client/order/detail";
     }
-    @PostMapping("/don-vang-lai/{id}/{thaoTac:huy|da-nhan-hang}")
-    public String xuLy(@PathVariable int id,@PathVariable String thaoTac,HttpSession s,RedirectAttributes f) {
+    @PostMapping("/don-vang-lai/{id}/huy")
+    public String xuLy(@PathVariable int id,HttpSession s,RedirectAttributes f) {
         if(!dungPhien(s,id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         try {
-            if(thaoTac.equals("huy")) service.huyDonVangLai(id,dungPhien(s,id));else service.nhanDonVangLai(id,dungPhien(s,id));
+            service.huyDonVangLai(id,dungPhien(s,id));
             f.addFlashAttribute("success","Đã cập nhật đơn hàng.");
         }catch(IllegalArgumentException e){f.addFlashAttribute("error",e.getMessage());}
         catch(DataAccessException e){f.addFlashAttribute("error","Chưa cập nhật được đơn hàng.");}

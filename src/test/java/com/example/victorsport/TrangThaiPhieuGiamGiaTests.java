@@ -34,17 +34,18 @@ class TrangThaiPhieuGiamGiaTests {
         }
     }
 
-    @Test void locTrangThaiDocLapLoaiPhieuVaKhongTrungCacNhom() {
+    @Test void locTrangThaiVaChiHienThiPhieuGiamTienHang() {
         for(String loai:List.of("0","1")) {
             var jdbc=mock(JdbcTemplate.class);var service=new QuanLyPhieuGiamGiaService(jdbc);
             service.tim("a","2",loai);
-            verify(jdbc).queryForList(contains("ngay_ket_thuc<?"),eq("%a%"),eq("%a%"),eq(ngay),eq(Integer.valueOf(loai)));
+            verify(jdbc).queryForList(contains("ngay_ket_thuc<?"),eq("%a%"),eq("%a%"),eq(ngay));
             service.tim("a","3",loai);
-            verify(jdbc).queryForList(contains("trang_thai=1 AND ngay_bat_dau>? AND ngay_ket_thuc>=?"),eq("%a%"),eq("%a%"),eq(ngay),eq(ngay),eq(Integer.valueOf(loai)));
+            verify(jdbc).queryForList(contains("trang_thai=1 AND ngay_bat_dau>? AND ngay_ket_thuc>=?"),eq("%a%"),eq("%a%"),eq(ngay),eq(ngay));
             service.tim("a","1",loai);
-            verify(jdbc).queryForList(contains("trang_thai=? AND ngay_ket_thuc>=? AND ngay_bat_dau<=?"),eq("%a%"),eq("%a%"),eq(1),eq(ngay),eq(ngay),eq(Integer.valueOf(loai)));
+            verify(jdbc).queryForList(contains("trang_thai=? AND ngay_ket_thuc>=? AND ngay_bat_dau<=?"),eq("%a%"),eq("%a%"),eq(1),eq(ngay),eq(ngay));
             service.tim("a","0",loai);
-            verify(jdbc).queryForList(contains("trang_thai=? AND ngay_ket_thuc>=?"),eq("%a%"),eq("%a%"),eq(0),eq(ngay),eq(Integer.valueOf(loai)));
+            verify(jdbc).queryForList(contains("trang_thai=? AND ngay_ket_thuc>=?"),eq("%a%"),eq("%a%"),eq(0),eq(ngay));
+            verify(jdbc,atLeast(4)).queryForList(contains("ISNULL(ap_dung_van_chuyen,0)=0"),any(Object[].class));
         }
     }
 
@@ -53,7 +54,7 @@ class TrangThaiPhieuGiamGiaTests {
         when(jdbc.queryForList(anyString(),any(Object[].class))).thenReturn(List.of(
                 Map.of("trang_thai",1,"ngay_bat_dau",ngay.plusDays(1),"ngay_ket_thuc",ngay.plusDays(2)),
                 Map.of("trang_thai",1,"ngay_ket_thuc",ngay.minusDays(1))));
-        var rows=new QuanLyPhieuGiamGiaService(jdbc).tim("","", "1");
+        var rows=new QuanLyPhieuGiamGiaService(jdbc).tim("","");
         assertEquals("Sắp mở",rows.get(0).get("ten_trang_thai"));
         assertEquals("Hết hạn",rows.get(1).get("ten_trang_thai"));
     }

@@ -66,7 +66,7 @@
             <ul>
                 <li><a href="tel:0325327602">Hotline: 0325.327.602</a></li>
                 <li><a href="/#nhu-cau">Hướng dẫn chọn size</a></li>
-                <li><a href="#san-pham">Chính sách đổi trả 7 ngày</a></li>
+                <li><a href="/chinh-sach-doi-tra">Chính sách đổi trả</a></li>
             </ul>
         </div>
     </div>

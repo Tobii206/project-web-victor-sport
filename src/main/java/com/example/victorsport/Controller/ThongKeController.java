@@ -27,6 +27,8 @@ public class ThongKeController {
         if(user==null) return "redirect:/login";
         if(!user.isQuanLy()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         response.setHeader("Cache-Control","no-store");
+        if(session.getAttribute("csrfBoSungKho")==null) session.setAttribute("csrfBoSungKho",java.util.UUID.randomUUID().toString());
+        model.addAttribute("csrfBoSungKho",session.getAttribute("csrfBoSungKho"));
         model.addAttribute("activeMenu","thong-ke");
         model.addAttribute("tieuDeQuanLy","Thống kê");
         model.addAttribute("kenh",kenh);

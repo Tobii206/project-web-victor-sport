@@ -169,7 +169,7 @@ public class SanPhamOnlineController {
             boolean coDot=model.getAttribute("giamTheoDot") instanceof java.math.BigDecimal giam && giam.signum()>0;
             model.addAttribute("coDotGiamGia",coDot);
             try {
-                var cacPhieu=service.dungGhn()?service.layPhieuKhaDung(tongGoc,coDot,phiGoc,baoGia==null?null:baoGia.tenTinh()):service.layPhieuKhaDung(tongGoc,coDot);
+                var cacPhieu=service.layPhieuKhaDung(tongGoc,coDot);
                 model.addAttribute("phieuKhaDung",cacPhieu);
                 model.addAttribute("phieuTuChon",model.containsAttribute("idPhieuDaChon"));
                 if(!model.containsAttribute("idPhieuDaChon"))
@@ -178,8 +178,7 @@ public class SanPhamOnlineController {
                     if(phieu.get("id").equals(model.getAttribute("idPhieuDaChon"))) {
                         var giamPhieu=(java.math.BigDecimal)phieu.get("tien_giam");
                         var giamDot=(java.math.BigDecimal)model.getAttribute("giamTheoDot");
-                        model.addAttribute("tongTien",tongGoc.subtract(service.laPhieuFreeship(phieu)?giamDot:giamPhieu));
-                        phi=phi.subtract((java.math.BigDecimal)phieu.getOrDefault("giam_phi_van_chuyen",java.math.BigDecimal.ZERO));
+                        model.addAttribute("tongTien",tongGoc.subtract(giamPhieu));
                         break;
                     }
                 }

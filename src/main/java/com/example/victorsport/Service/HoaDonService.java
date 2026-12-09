@@ -179,7 +179,7 @@ public class HoaDonService {
                 }
             }
         }
-        var vd=jdbcTemplate.queryForList("SELECT ma_van_don,trang_thai,phi_thuc_te,ngay_cap_nhat,ten_tinh,ten_xa FROM van_don_ghn WHERE id_hoa_don=?",id);
+        var vd=jdbcTemplate.queryForList("SELECT ma_van_don,trang_thai,phi_thuc_te,ngay_cap_nhat,ten_tinh,ten_xa,da_nhan_hang_hoan FROM van_don_ghn WHERE id_hoa_don=?",id);
         if(!vd.isEmpty()) hd.put("vanDonGhn",vd.get(0));
         String diaChi = java.util.Objects.toString(hd.get("dia_chi_khach_hang"), "");
         if (((Number) hd.get("loai_don")).intValue() == 0 && "Mua trực tiếp tại cửa hàng Victor Sport".equals(diaChi)) {

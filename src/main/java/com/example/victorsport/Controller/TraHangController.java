@@ -1,14 +1,17 @@
 package com.example.victorsport.Controller;
 
+import com.example.victorsport.Dto.TinhPhiGuiTraGhnForm;
 import com.example.victorsport.Service.TraHangService;
 import com.example.victorsport.Service.TraHangService.Quyen;
 import jakarta.servlet.http.*;
+import jakarta.validation.Valid;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -28,7 +31,7 @@ public class TraHangController {
         if(s.getAttribute("csrfTraHang")==null)s.setAttribute("csrfTraHang",UUID.randomUUID().toString());
         m.addAttribute("csrfTraHang",s.getAttribute("csrfTraHang"));m.addAttribute("quanTri",admin);
         m.addAttribute("baseTra",admin?"/quan-ly/tra-hang":"/tra-hang");m.addAttribute("baseDoi",admin?"/quan-ly/doi-hang":"/doi-hang");m.addAttribute("activeMenu","tra-hang");
-        m.addAttribute("trangThaiTra",TraHangService.TRANG_THAI);m.addAttribute("nganHang",TraHangService.NGAN_HANG);
+        m.addAttribute("trangThaiTra",TraHangService.TRANG_THAI);
     }
     private void csrf(HttpSession s,String v){if(v==null||v.isBlank()||!v.equals(s.getAttribute("csrfTraHang")))throw new ResponseStatusException(HttpStatus.FORBIDDEN);}
     @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
@@ -65,20 +68,12 @@ public class TraHangController {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header("X-Content-Type-Options","nosniff").contentType(MediaType.IMAGE_PNG).body(data);}
         catch(IllegalArgumentException ex){throw new ResponseStatusException(HttpStatus.NOT_FOUND);}
     }
-    @PostMapping("/tra-hang/{id}/{action:huy|gui-hang}")
-    public String khachXuLy(@PathVariable int id,@PathVariable String action,@RequestParam Map<String,String> f,HttpSession s,Model m,RedirectAttributes flash){
+    @PostMapping("/tra-hang/{id}/huy")
+    public String khachXuLy(@PathVariable int id,@RequestParam Map<String,String> f,HttpSession s,Model m,RedirectAttributes flash){
         csrf(s,f.get("csrf"));
-        try{var q=quyen(service.idHoaDon(id),false,s,m);service.khachXuLy(id,q,action,f.get("hangVanChuyen"),f.get("maVanDon"));flash.addFlashAttribute("success","Đã cập nhật yêu cầu trả hàng.");}
+        try{var q=quyen(service.idHoaDon(id),false,s,m);service.khachXuLy(id,q,"huy");flash.addFlashAttribute("success","Đã cập nhật yêu cầu trả hàng.");}
         catch(IllegalArgumentException ex){flash.addFlashAttribute("error",ex.getMessage());}
         catch(DataAccessException ex){flash.addFlashAttribute("error","Chưa cập nhật được yêu cầu. Vui lòng thử lại.");}
-        return "redirect:/tra-hang/"+id;
-    }
-    @PostMapping("/tra-hang/{id}/tai-khoan")
-    public String capNhatTaiKhoan(@PathVariable int id,@RequestParam Map<String,String> f,HttpSession s,Model m,RedirectAttributes flash){
-        csrf(s,f.get("csrf"));
-        try{var q=quyen(service.idHoaDon(id),false,s,m);service.capNhatTaiKhoanHoan(id,q,f);flash.addFlashAttribute("success","Đã cập nhật thông tin tài khoản nhận hoàn tiền.");}
-        catch(IllegalArgumentException ex){flash.addFlashAttribute("error",ex.getMessage());flash.addFlashAttribute("formTaiKhoan",f);}
-        catch(DataAccessException ex){flash.addFlashAttribute("error","Chưa cập nhật được thông tin tài khoản. Vui lòng thử lại.");flash.addFlashAttribute("formTaiKhoan",f);}
         return "redirect:/tra-hang/"+id;
     }
     @GetMapping("/quan-ly/tra-hang")
@@ -101,5 +96,16 @@ public class TraHangController {
         catch(IllegalArgumentException ex){flash.addFlashAttribute("error",ex.getMessage());flash.addFlashAttribute("formXuLy",f);}
         catch(DataAccessException ex){flash.addFlashAttribute("error","Chưa xử lý được yêu cầu. Không có thay đổi tiền hoặc tồn kho được lưu.");}
         return "redirect:/quan-ly/tra-hang/"+id;
+    }
+
+    @PostMapping("/quan-ly/tra-hang/{id}/ghn/phi-tra") @ResponseBody
+    public ResponseEntity<?> baoGiaPhiGuiTraGhn(@PathVariable int id,@Valid @ModelAttribute TinhPhiGuiTraGhnForm form,BindingResult loi,
+                                                 @RequestParam String csrf,HttpSession s,Model m){
+        csrf(s,csrf);var q=quyen(0,true,s,m);
+        if(loi.hasErrors())return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("error","Chọn đủ tỉnh, huyện, phường/xã GHN hợp lệ."));
+        try{return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("phi",service.baoGiaPhiGuiTraGhn(id,q,form)));}
+        catch(IllegalArgumentException e){return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("error",e.getMessage()));}
+        catch(IllegalStateException e){return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(CacheControl.noStore()).body(Map.of("error",e.getMessage()));}
+        catch(DataAccessException e){return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).cacheControl(CacheControl.noStore()).body(Map.of("error","Chưa lấy được báo giá GHN. Vui lòng thử lại."));}
     }
 }

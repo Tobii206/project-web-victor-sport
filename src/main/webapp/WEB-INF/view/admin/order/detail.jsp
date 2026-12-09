@@ -247,7 +247,7 @@
                                 <li class="delivery-step ${hoaDon.trang_thai_hien_tai > 3 ? 'is-done' : (hoaDon.trang_thai_hien_tai == 3 ? 'is-current' : 'is-waiting')}"><span class="delivery-step-number">3</span><strong>Đang chuẩn bị hàng</strong><small>${hoaDon.trang_thai_hien_tai > 3 ? 'Đã xong' : (hoaDon.trang_thai_hien_tai == 3 ? 'Hiện tại' : 'Đang chờ')}</small></li>
                                 <li class="delivery-step ${hoaDon.trang_thai_hien_tai >= 4 ? 'is-done' : 'is-waiting'}"><span class="delivery-step-number">4</span><strong>Gửi hàng cho shipper</strong><small>${hoaDon.trang_thai_hien_tai >= 4 ? 'Đã bàn giao' : 'Đang chờ'}</small></li>
                                 <li class="delivery-step ${hoaDon.trang_thai_hien_tai > 4 ? 'is-done' : (hoaDon.trang_thai_hien_tai == 4 ? 'is-current' : 'is-waiting')}"><span class="delivery-step-number">5</span><strong>Đang vận chuyển</strong><small>${hoaDon.trang_thai_hien_tai > 4 ? 'Đã xong' : (hoaDon.trang_thai_hien_tai == 4 ? 'Hiện tại' : 'Đang chờ')}</small></li>
-                                <li class="delivery-step ${hoaDon.trang_thai_hien_tai == 5 ? 'is-done' : 'is-waiting'}"><span class="delivery-step-number">6</span><strong>Khách xác nhận đã nhận hàng</strong><small>${hoaDon.trang_thai_hien_tai == 5 ? 'Đã xong' : 'Đang chờ'}</small></li>
+                                <li class="delivery-step ${hoaDon.trang_thai_hien_tai == 5 ? 'is-done' : 'is-waiting'}"><span class="delivery-step-number">6</span><strong>GHN xác nhận giao thành công</strong><small>${hoaDon.trang_thai_hien_tai == 5 ? 'Đã xong' : 'Đang chờ GHN cập nhật'}</small></li>
                             </ol></c:otherwise>
                         </c:choose>
                     </section>

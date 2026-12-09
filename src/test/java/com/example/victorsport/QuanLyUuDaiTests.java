@@ -45,7 +45,6 @@ class QuanLyUuDaiTests {
             mvc.perform(get(base+"/them").session(nv)).andExpect(status().isForbidden());
             for(String path:new String[]{"/luu","/1/luu","/1/ngung"})mvc.perform(post(base+path).session(nv)).andExpect(status().isForbidden());
         }
-        mvc.perform(post("/quan-ly/phieu-giam-gia/1/luu-freeship").session(nv)).andExpect(status().isForbidden());
         mvc.perform(post("/quan-ly/dot-giam-gia/1/mau/luu").session(nv)).andExpect(status().isForbidden());
         mvc.perform(post("/quan-ly/dot-giam-gia/1/mau/2/bo").session(nv)).andExpect(status().isForbidden());
         verifyNoInteractions(phieu,dot);

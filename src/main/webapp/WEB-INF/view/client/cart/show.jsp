@@ -128,7 +128,7 @@
             <ul>
                 <li><a href="/tra-cuu-don-hang">Tra cứu đơn hàng</a></li>
                 <li><a href="/#nhu-cau">Hướng dẫn chọn size</a></li>
-                <li><a href="#san-pham">Chính sách đổi trả 7 ngày</a></li>
+                <li><a href="/chinh-sach-doi-tra">Chính sách đổi trả</a></li>
             </ul>
         </div>
         <div class="footer-column">

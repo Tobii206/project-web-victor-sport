@@ -41,14 +41,14 @@ class PhieuGiamGiaOnlineTests {
                 .andExpect(model().attribute("tongTien",goc));
     }
 
-    @Test void sanPhamDangGiamVanHienPhieuDuDieuKienVaFreeship() {
+    @Test void sanPhamDangGiamVanHienPhieuGiamTienHangVaLoaiBoFreeship() {
         var jdbc=mock(JdbcTemplate.class);var service=new SanPhamOnlineService(jdbc);
         var thuong=new HashMap<String,Object>(Map.of("id",1,"ten_phieu_giam_gia","Giảm 20%","loai_phieu_giam_gia",false,"gia_tri_giam_gia",new BigDecimal("20")));
         var ship=new HashMap<String,Object>(Map.of("id",2,"ten_phieu_giam_gia","Freeship nội thành","ap_dung_van_chuyen",true,"chi_ap_dung_ha_noi",true,"loai_phieu_giam_gia",true,"gia_tri_giam_gia",new BigDecimal("30000")));
-        when(jdbc.queryForList(contains("FROM phieu_giam_gia"),eq(new BigDecimal("1000000")))).thenReturn(List.of(thuong,ship));
+        when(jdbc.queryForList(contains("ISNULL(ap_dung_van_chuyen,0)=0"),eq(new BigDecimal("1000000")))).thenReturn(List.of(thuong));
         var ds=service.layPhieuKhaDung(new BigDecimal("1000000"),true);
-        assertEquals(2,ds.size());assertEquals(new BigDecimal("200000.00"),ds.get(0).get("tien_giam"));assertEquals(BigDecimal.ZERO,ds.get(1).get("tien_giam"));
-        assertEquals(2,service.layPhieuKhaDung(new BigDecimal("1000000"),false).size());
+        assertEquals(1,ds.size());assertEquals(new BigDecimal("200000.00"),ds.get(0).get("tien_giam"));
+        assertEquals(1,service.layPhieuKhaDung(new BigDecimal("1000000"),false).size());
     }
 
     private SanPhamOnlineService don(JdbcTemplate jdbc,BigDecimal goc,BigDecimal giamDot,BigDecimal giamPhieu) {
@@ -109,7 +109,7 @@ class PhieuGiamGiaOnlineTests {
         var service=new SanPhamOnlineService(mock(JdbcTemplate.class));var dot=new BigDecimal("300000");
         var kem=Map.<String,Object>of("id",1,"tien_giam",new BigDecimal("100000"));
         var ship=Map.<String,Object>of("id",2,"tien_giam",BigDecimal.ZERO,"giam_phi_van_chuyen",new BigDecimal("30000"));
-        assertEquals(2,service.chonPhieuTotNhat(List.of(kem,ship),dot));
+        assertNull(service.chonPhieuTotNhat(List.of(kem,ship),dot));
         assertNull(service.chonPhieuTotNhat(List.of(kem),dot));
         assertEquals(4,service.chonPhieuTotNhat(List.of(Map.of("id",4,"tien_giam",dot)),dot));
         assertEquals(3,service.chonPhieuTotNhat(List.of(ship,Map.of("id",3,"tien_giam",new BigDecimal("400000"))),dot));

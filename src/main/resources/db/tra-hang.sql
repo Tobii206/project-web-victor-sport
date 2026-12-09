@@ -4,6 +4,15 @@ GO
 IF COL_LENGTH('hoa_don_chi_tiet','so_luong_da_tra') IS NULL
     ALTER TABLE hoa_don_chi_tiet ADD so_luong_da_tra INT NOT NULL CONSTRAINT DF_hdct_da_tra DEFAULT 0;
 GO
+IF COL_LENGTH('van_don_ghn','da_nhan_hang_hoan') IS NULL
+    ALTER TABLE van_don_ghn ADD da_nhan_hang_hoan BIT NOT NULL CONSTRAINT DF_van_don_ghn_da_nhan_hoan DEFAULT 0;
+GO
+IF COL_LENGTH('van_don_ghn','ngay_nhan_hang_hoan') IS NULL
+    ALTER TABLE van_don_ghn ADD ngay_nhan_hang_hoan DATETIME2 NULL;
+GO
+IF COL_LENGTH('van_don_ghn','nguoi_nhan_hang_hoan') IS NULL
+    ALTER TABLE van_don_ghn ADD nguoi_nhan_hang_hoan INT NULL;
+GO
 IF OBJECT_ID('yeu_cau_tra_hang','U') IS NULL
 BEGIN
     CREATE TABLE yeu_cau_tra_hang (
@@ -17,6 +26,7 @@ BEGIN
         phuong_thuc_hoan VARCHAR(10) NOT NULL,
         ngan_hang NVARCHAR(100),so_tai_khoan VARCHAR(34),chu_tai_khoan NVARCHAR(100),
         hang_van_chuyen NVARCHAR(100),ma_van_don VARCHAR(100),
+        phi_gui_tra_ghn DECIMAL(18,0) NOT NULL CONSTRAINT DF_yeu_cau_tra_hang_phi_ghn DEFAULT 0,
         so_tien_hoan DECIMAL(18,2) NOT NULL CHECK(so_tien_hoan>=0),
         ngay_tao DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
         ngay_cap_nhat DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
@@ -29,6 +39,10 @@ BEGIN
     CREATE INDEX IX_th_hoa_don ON yeu_cau_tra_hang(id_hoa_don,id);
     CREATE INDEX IX_th_trang_thai ON yeu_cau_tra_hang(trang_thai,ngay_tao);
 END;
+GO
+IF COL_LENGTH('yeu_cau_tra_hang','phi_gui_tra_ghn') IS NULL
+    ALTER TABLE yeu_cau_tra_hang ADD phi_gui_tra_ghn DECIMAL(18,0) NOT NULL
+        CONSTRAINT DF_yeu_cau_tra_hang_phi_ghn_migration DEFAULT 0;
 GO
 IF OBJECT_ID('chi_tiet_tra_hang','U') IS NULL
 BEGIN
@@ -81,6 +95,22 @@ BEGIN
     );
 END;
 GO
+IF COL_LENGTH('san_pham_hoan_tra','so_luong_da_sua') IS NULL
+    ALTER TABLE san_pham_hoan_tra ADD so_luong_da_sua INT NOT NULL
+        CONSTRAINT DF_san_pham_hoan_tra_da_sua DEFAULT 0;
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints WHERE name='CK_san_pham_hoan_tra_da_sua')
+    ALTER TABLE san_pham_hoan_tra ADD CONSTRAINT CK_san_pham_hoan_tra_da_sua
+        CHECK (so_luong_da_sua >= 0 AND so_luong_da_sua <= so_luong);
+GO
+
+IF COL_LENGTH('giao_dich_hoan_tien','phi_gui_tra') IS NULL
+BEGIN
+    ALTER TABLE giao_dich_hoan_tien
+        ADD phi_gui_tra DECIMAL(18,2) NOT NULL
+            CONSTRAINT DF_giao_dich_hoan_tien_phi_gui_tra DEFAULT (0);
+END;
+GO
 
 IF COL_LENGTH('chi_tiet_tra_hang','duoc_duyet') IS NULL
     ALTER TABLE chi_tiet_tra_hang ADD duoc_duyet BIT NOT NULL CONSTRAINT DF_ctth_duyet DEFAULT 1;
@@ -106,6 +136,10 @@ BEGIN
     CREATE INDEX IX_dh_hoa_don ON yeu_cau_doi_hang(id_hoa_don,id);
     CREATE INDEX IX_dh_trang_thai ON yeu_cau_doi_hang(trang_thai,ngay_tao);
 END;
+GO
+IF COL_LENGTH('yeu_cau_doi_hang','phi_gui_tra_ghn') IS NULL
+    ALTER TABLE yeu_cau_doi_hang ADD phi_gui_tra_ghn DECIMAL(18,0) NOT NULL
+        CONSTRAINT DF_yeu_cau_doi_hang_phi_ghn DEFAULT 0;
 GO
 IF OBJECT_ID('chi_tiet_doi_hang','U') IS NULL
 BEGIN

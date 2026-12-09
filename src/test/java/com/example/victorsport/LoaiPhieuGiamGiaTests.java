@@ -25,21 +25,18 @@ class LoaiPhieuGiamGiaTests {
         f.setAp_dung_van_chuyen(ship);f.setChi_ap_dung_ha_noi(haNoi);f.setSo_luong_cu(10);f.setSo_luong_su_dung(10);
         return f;
     }
-    @Test void luuLoaiVaPhamViKhongDuaVaoTen() {
-        for(int ship:new int[]{0,1}) {
-            var jdbc=mock(JdbcTemplate.class);var service=new QuanLyPhieuGiamGiaService(jdbc);
-            when(jdbc.update(anyString(),any(Object[].class))).thenReturn(1);
-            service.luu(3,form(ship,1));
-            var sql=org.mockito.ArgumentCaptor.forClass(String.class);
-            var args=org.mockito.ArgumentCaptor.forClass(Object[].class);
-            verify(jdbc).update(sql.capture(),args.capture());
-            assertTrue(sql.getValue().contains("ap_dung_van_chuyen=?"));
-            Object[] values=args.getValue();assertEquals(ship,values[values.length-4]);assertEquals(ship==1?1:0,values[values.length-3]);
-        }
+    @Test void chiLuuPhieuGiamTienHang() {
+        var jdbc=mock(JdbcTemplate.class);var service=new QuanLyPhieuGiamGiaService(jdbc);
+        when(jdbc.update(anyString(),any(Object[].class))).thenReturn(1);
+        service.luu(3,form(0,1));
+        var sql=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).update(sql.capture(),any(Object[].class));
+        assertTrue(sql.getValue().contains("ISNULL(ap_dung_van_chuyen,0)=0"));
+        assertThrows(IllegalArgumentException.class,()->service.luu(3,form(1,1)));
     }
     @Test void locLoaiPhieuBangGiaTriRieng() {
         var jdbc=mock(JdbcTemplate.class);new QuanLyPhieuGiamGiaService(jdbc).tim("a","1","1");
-        verify(jdbc).queryForList(contains("ap_dung_van_chuyen=?"),eq("%a%"),eq("%a%"),eq(1),any(LocalDate.class),any(LocalDate.class),eq(1));
+        verify(jdbc).queryForList(contains("ISNULL(ap_dung_van_chuyen,0)=0"),eq("%a%"),eq("%a%"),eq(1),any(LocalDate.class),any(LocalDate.class));
     }
     @Test void chanLoaiKhongHopLeTruocKhiGhi() {
         var jdbc=mock(JdbcTemplate.class);var service=new QuanLyPhieuGiamGiaService(jdbc);

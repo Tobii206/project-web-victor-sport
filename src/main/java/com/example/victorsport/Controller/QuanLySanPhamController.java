@@ -104,6 +104,26 @@ public class QuanLySanPhamController {
         catch(IllegalArgumentException e) {flash.addFlashAttribute("error",e.getMessage());}
         return "redirect:/quan-ly/san-pham";
     }
+    @PostMapping("/{id}/mau/{mau}/bo-sung")
+    public String boSungTonKho(@PathVariable int id,@PathVariable int mau,@RequestParam int soLuong,
+                               @RequestParam(required=false) String csrfBoSungKho,
+                               @RequestParam(defaultValue="") String tuNgay,@RequestParam(defaultValue="") String denNgay,
+                               @RequestParam(defaultValue="tat-ca") String kenh,@RequestParam(required=false) Integer trangThai,
+                               @RequestParam(defaultValue="") String thanhToan,HttpSession session,Model model,RedirectAttributes flash) {
+        var user=nguoiDung(session,model);if(user==null)return "redirect:/login";
+        if(!user.isSuaSanPham()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        if(csrfBoSungKho==null || !csrfBoSungKho.equals(session.getAttribute("csrfBoSungKho")))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        try {
+            service.boSungTonKho(id,mau,soLuong,user.getId());
+            flash.addFlashAttribute("success","Đã bổ sung "+soLuong+" đôi vào tồn kho.");
+        } catch(IllegalArgumentException e) {flash.addFlashAttribute("error",e.getMessage());}
+        catch(DataAccessException e) {flash.addFlashAttribute("error","Chưa bổ sung được hàng vào kho. Vui lòng thử lại.");}
+        flash.addAttribute("tuNgay",tuNgay);flash.addAttribute("denNgay",denNgay);flash.addAttribute("kenh",kenh);
+        if(trangThai!=null) flash.addAttribute("trangThai",trangThai);
+        flash.addAttribute("thanhToan",thanhToan);
+        return "redirect:/quan-ly/thong-ke";
+    }
     @PostMapping("/{id}/mau/luu")
     public String luuMau(@PathVariable int id,@RequestParam(required=false) Integer idMau,@Valid @ModelAttribute MauGiayForm duLieu,BindingResult loiForm,@RequestParam Map<String,String> data,HttpSession session,Model model,RedirectAttributes flash) {
         var user=nguoiDung(session,model);if(user==null)return "redirect:/login";

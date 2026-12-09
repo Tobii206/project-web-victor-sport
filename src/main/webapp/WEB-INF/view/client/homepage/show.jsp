@@ -23,11 +23,9 @@
 <aside class="announcement" aria-label="Thông báo ưu đãi">
     <div class="announcement-inner">
         <div class="announcement-ticker">
-            <span>⚡ <strong>MIỄN PHÍ VẬN CHUYỂN</strong> cho đơn nội thành</span>
-            <span>•</span>
             <span class="highlight">🔥 CAM KẾT CHÍNH HÃNG 100%</span>
             <span>•</span>
-            <span>🔄 ĐỔI SIZE TẬN NƠI TRONG 7 NGÀY</span>
+            <span>🔄 HỖ TRỢ ĐỔI SIZE TRONG 15 NGÀY</span>
         </div>
         <div class="announcement-links">
             <a href="tel:0325327602">Hotline: 0325.327.602</a>
@@ -48,6 +46,7 @@
         <a href="#nhu-cau">Nhu cầu sử dụng</a>
         <a href="#flash-sale">Flash Sale</a>
         <a href="#lien-he">Showroom</a>
+        <a href="/chinh-sach-doi-tra">Đổi trả</a>
     </nav>
     <%@ include file="/WEB-INF/view/client/layout/header-actions.jsp" %>
 </header>
@@ -127,13 +126,6 @@
     <!-- 4. Trust & Benefits Bar (4 Cam kết vàng) -->
     <section class="store-container" aria-label="Cam kết dịch vụ">
         <div class="store-benefits">
-            <div>
-                <div class="benefit-icon-wrapper">🚚</div>
-                <div class="benefit-text">
-                    <strong>Miễn phí vận chuyển</strong>
-                    <p>Áp dụng cho đơn nội thành</p>
-                </div>
-            </div>
             <div>
                 <div class="benefit-icon-wrapper">🛡️</div>
                 <div class="benefit-text">
@@ -442,7 +434,7 @@
                 <li><a href="/tai-khoan">Tài khoản cá nhân</a></li>
                 <li><a href="/tra-cuu-don-hang">Tra cứu đơn hàng</a></li>
                 <li><a href="/#nhu-cau">Hướng dẫn chọn size giày</a></li>
-                <li><a href="#san-pham">Chính sách đổi trả 7 ngày</a></li>
+                <li><a href="/chinh-sach-doi-tra">Chính sách đổi trả</a></li>
                 <li><a href="#san-pham">Chính sách bảo hành chính hãng</a></li>
             </ul>
         </div>

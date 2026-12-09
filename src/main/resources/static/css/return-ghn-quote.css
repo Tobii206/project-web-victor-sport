@@ -1,0 +1,7 @@
+.return-ghn-quote{padding:18px;border:1px solid #dce7f2;border-radius:14px;background:#f7faff}
+.return-ghn-quote>strong{display:block;color:#1d3d61;font-size:16px}
+.return-ghn-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px 0}
+.return-ghn-fields select{width:100%;min-height:42px}
+.return-ghn-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.return-ghn-actions [role=status]{min-height:1.5em}
+@media(max-width:760px){.return-ghn-fields{grid-template-columns:1fr}}

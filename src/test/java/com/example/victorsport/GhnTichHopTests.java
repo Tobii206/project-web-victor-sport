@@ -129,7 +129,7 @@ class GhnTichHopTests {
         verify(jdbc,never()).update(contains("UPDATE hoa_don"),any(Object[].class));
         verify(jdbc,never()).update(contains("giao_dich_thanh_toan"),any(Object[].class));
     }
-    @Test void checkoutTinhPhiGhnVaFreeshipVaoTongHoaDon() {
+    @Test void tuChoiPhieuGiamPhiShipDaCuKhiDatHangGhn() {
         var jdbc=mock(JdbcTemplate.class);var giaoHang=mock(GiaoHangGhnService.class);
         var svc=spy(new SanPhamOnlineService(jdbc));ReflectionTestUtils.setField(svc,"giaoHangGhn",giaoHang);
         when(giaoHang.dangBat()).thenReturn(true);
@@ -139,13 +139,12 @@ class GhnTichHopTests {
         when(jdbc.update(contains("UPDATE chi_tiet_san_pham"),any(),any(),any(),any())).thenReturn(1);
         when(jdbc.queryForList(contains("FROM phieu_giam_gia WITH"),eq(3),any()))
             .thenReturn(List.of(Map.of("ten_phieu_giam_gia","Freeship","ap_dung_van_chuyen",true,"loai_phieu_giam_gia",true,"gia_tri_giam_gia",new BigDecimal("30000"))));
-        when(jdbc.update(contains("so_luong_su_dung=so_luong_su_dung-1"),eq(3))).thenReturn(1);
-        when(jdbc.queryForObject(contains("INSERT INTO hoa_don"),eq(Integer.class),any(Object[].class))).thenReturn(10);
-        when(jdbc.queryForList(contains("nha_cung_cap=N'COD'"))).thenReturn(List.of(Map.of("id",2)));
         var q=quote(Instant.now().plusSeconds(60));
-        assertEquals(10,svc.datHang(Map.of(7,1),null,"An","0900000001","Địa chỉ",false,"COD",3,new BigDecimal("101000"),q));
-        verify(jdbc).update(contains("UPDATE hoa_don SET phi_van_chuyen"),eq(new BigDecimal("1000.00")),eq(3),eq(10));
-        verify(giaoHang).luu(10,q);
+        var error=org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                ()->svc.datHang(Map.of(7,1),null,"An","0900000001","Địa chỉ",false,"COD",3,new BigDecimal("101000"),q));
+        org.junit.jupiter.api.Assertions.assertTrue(error.getMessage().contains("không còn được hỗ trợ"));
+        verify(jdbc,never()).queryForObject(contains("INSERT INTO hoa_don"),eq(Integer.class),any(Object[].class));
+        verify(giaoHang,never()).luu(anyInt(),any());
     }
     @Test void batGhnKhongChoDatHangBoQuaBaoGia() {
         var jdbc=mock(JdbcTemplate.class);var giaoHang=mock(GiaoHangGhnService.class);
@@ -161,5 +160,23 @@ class GhnTichHopTests {
         mvc.perform(post("/quan-ly/van-chuyen/10/ghn/tao").session(s)).andExpect(status().isForbidden());
         s.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,new NguoiDungDangNhap(1,"a@gmail.com","A","Quản trị viên"));
         mvc.perform(post("/quan-ly/van-chuyen/10/ghn/tao").session(s)).andExpect(status().isForbidden());verifyNoInteractions(svc);
+    }
+    @Test void nutGiaLapGiaoHangChiHoatDongKhiBatCoVaAdminCoCsrf() throws Exception {
+        var giaoHang=mock(GiaoHangGhnService.class);var ghn=mock(GhnService.class);when(ghn.sanSang()).thenReturn(true);
+        var controller=new VanChuyenController(mock(VanChuyenService.class),ghn,mock(HoaDonService.class));
+        ReflectionTestUtils.setField(controller,"giaoHang",giaoHang);
+        var mvc=MockMvcBuilders.standaloneSetup(controller).build();
+        var s=new MockHttpSession();s.setAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP,new NguoiDungDangNhap(1,"a@gmail.com","A","Quản trị viên"));
+        ReflectionTestUtils.setField(controller,"giaLapGiaoHangBat",true);
+        s.setAttribute("csrfVanChuyen","test-csrf");
+        mvc.perform(post("/quan-ly/van-chuyen/10/gia-lap-giao-thanh-cong").session(s).param("csrfVanChuyen","sai"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/quan-ly/van-chuyen/10/gia-lap-giao-thanh-cong").session(s).param("csrfVanChuyen","test-csrf"))
+                .andExpect(redirectedUrl("/quan-ly/van-chuyen"));
+        verify(giaoHang).giaLapGiaoThanhCong(10);
+        ReflectionTestUtils.setField(controller,"giaLapGiaoHangBat",false);
+        mvc.perform(post("/quan-ly/van-chuyen/10/gia-lap-giao-thanh-cong").session(s).param("csrfVanChuyen","test-csrf"))
+                .andExpect(status().isForbidden());
+        verifyNoMoreInteractions(giaoHang);
     }
 }

@@ -12,6 +12,8 @@ import java.util.*;
 public class GiaoHangGhnService {
     private final JdbcTemplate jdbc;
     private final GhnService ghn;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private ChuongTrucTuyenService chuongTrucTuyen;
     public GiaoHangGhnService(JdbcTemplate jdbc,GhnService ghn){this.jdbc=jdbc;this.ghn=ghn;}
     public boolean dangBat(){return ghn.dangBat();}
 
@@ -101,14 +103,137 @@ public class GiaoHangGhnService {
     }
     @Transactional
     public void dongBo(int id) {
-        var ds=jdbc.queryForList("SELECT ma_van_don FROM van_don_ghn WITH (UPDLOCK,HOLDLOCK) WHERE id_hoa_don=?",id);
+        var ds=jdbc.queryForList("SELECT ma_van_don,trang_thai FROM van_don_ghn WITH (UPDLOCK,HOLDLOCK) WHERE id_hoa_don=?",id);
         if(ds.isEmpty() || ds.get(0).get("ma_van_don")==null) throw new IllegalArgumentException("Đơn chưa có mã vận đơn GHN.");
         String ma=ds.get(0).get("ma_van_don").toString();
+        String trangThaiCu=Objects.toString(ds.get(0).get("trang_thai"),"");
         var data=ghn.chiTietDon(ma);
         if(!ma.equals(data.get("order_code"))) throw new IllegalStateException("GHN trả thông tin không khớp vận đơn.");
         String trangThai=Objects.toString(data.get("status"),"");
         if(!trangThai.matches("[a-z_]{1,60}")) throw new IllegalStateException("Trạng thái GHN không hợp lệ.");
-        // Trạng thái hãng vận chuyển độc lập với xác nhận nhận hàng và đối soát COD.
         jdbc.update("UPDATE van_don_ghn SET trang_thai=?,ngay_cap_nhat=SYSDATETIME() WHERE id_hoa_don=?",trangThai,id);
+        if("delivered".equalsIgnoreCase(trangThai)) hoanTatDonDaGiao(id,"GHN xác nhận đã giao hàng thành công.");
+        else if(laTrangThaiTraVe(trangThai) && !laTrangThaiTraVe(trangThaiCu)) {
+            jdbc.update("INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,loai_nguoi_thuc_hien) VALUES(?,4,?,'he_thong')",
+                    id,"GHN cập nhật: kiện hàng đang trả về cửa hàng ("+trangThai+"). Chờ admin xác nhận đã nhận hàng.");
+            if(chuongTrucTuyen!=null) chuongTrucTuyen.donThayDoi(id);
+        }
+    }
+
+    public static boolean laTrangThaiTraVe(String status) {
+        return Set.of("waiting_to_return","return","return_transporting","return_sorting","returning","returned")
+                .contains(Objects.toString(status,"").toLowerCase(Locale.ROOT));
+    }
+
+    @Transactional
+    public void xacNhanNhanHangHoan(int idHoaDon,int idAdmin) {
+        var rows=jdbc.queryForList("""
+            SELECT hd.trang_thai_hien_tai,vd.trang_thai AS ghn_trang_thai,vd.da_nhan_hang_hoan
+            FROM hoa_don hd WITH (UPDLOCK,HOLDLOCK)
+            JOIN van_don_ghn vd WITH (UPDLOCK,HOLDLOCK) ON vd.id_hoa_don=hd.id
+            WHERE hd.id=? AND hd.loai_don IN (1,2) AND hd.trang_thai_hien_tai=4
+              AND vd.ma_van_don IS NOT NULL AND ISNULL(hd.xoa_mem,0)=0
+            """,idHoaDon);
+        if(rows.isEmpty()) throw new IllegalArgumentException("Không tìm thấy đơn đang vận chuyển có mã GHN hợp lệ.");
+        var vanDon=rows.get(0);
+        if(!"returned".equalsIgnoreCase(Objects.toString(vanDon.get("ghn_trang_thai"),"")))
+            throw new IllegalArgumentException("Chỉ xác nhận nhận hàng sau khi GHN báo kiện hàng đã hoàn về cửa hàng.");
+        Object daNhan=vanDon.get("da_nhan_hang_hoan");
+        if(Boolean.TRUE.equals(daNhan) || "1".equals(Objects.toString(daNhan,"")))
+            throw new IllegalArgumentException("Hàng hoàn của đơn này đã được nhận và cộng kho trước đó.");
+
+        var items=jdbc.queryForList("""
+            SELECT id_chi_tiet_san_pham,so_luong FROM hoa_don_chi_tiet
+            WHERE id_hoa_don=? AND ISNULL(xoa_mem,0)=0 ORDER BY id_chi_tiet_san_pham,id
+            """,idHoaDon);
+        if(items.isEmpty()) throw new IllegalArgumentException("Đơn không có sản phẩm để nhập lại kho.");
+        for(var item:items) {
+            int qty=((Number)item.get("so_luong")).intValue();
+            if(qty<1) throw new IllegalStateException("Số lượng sản phẩm trong đơn không hợp lệ.");
+            int updated=jdbc.update("UPDATE chi_tiet_san_pham SET so_luong=ISNULL(so_luong,0)+? WHERE id=? AND ISNULL(so_luong,0)<=2147483647-?",qty,item.get("id_chi_tiet_san_pham"),qty);
+            if(updated!=1) throw new IllegalStateException("Chưa thể cộng lại tồn kho cho toàn bộ sản phẩm. Không ghi nhận đã nhận hàng hoàn.");
+        }
+        int marked=jdbc.update("""
+            UPDATE van_don_ghn SET da_nhan_hang_hoan=1,ngay_nhan_hang_hoan=SYSDATETIME(),nguoi_nhan_hang_hoan=?,ngay_cap_nhat=SYSDATETIME()
+            WHERE id_hoa_don=? AND ISNULL(da_nhan_hang_hoan,0)=0
+            """,idAdmin,idHoaDon);
+        if(marked!=1) throw new IllegalArgumentException("Hàng hoàn đã được ghi nhận bởi người khác. Tải lại trang.");
+        int canceled=jdbc.update("UPDATE hoa_don SET trang_thai_hien_tai=6,ngay_cap_nhat=SYSDATETIME(),nguoi_cap_nhat=? WHERE id=? AND trang_thai_hien_tai=4",idAdmin,idHoaDon);
+        if(canceled!=1) throw new IllegalArgumentException("Trạng thái đơn đã thay đổi. Tải lại trang để kiểm tra.");
+        jdbc.update("""
+            INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,nguoi_cap_nhat,nguoi_thuc_hien,loai_nguoi_thuc_hien)
+            VALUES (?,6,N'GHN hoàn hàng về cửa hàng; admin xác nhận đã nhận và hệ thống đã cộng lại tồn kho.',?,?,'nhan_vien')
+            """,idHoaDon,idAdmin,idAdmin);
+        if(chuongTrucTuyen!=null) chuongTrucTuyen.donThayDoi(idHoaDon);
+    }
+
+    @Transactional
+    public void giaLapGiaoThanhCong(int id) {
+        var don=jdbc.queryForList("""
+            SELECT hd.trang_thai_hien_tai,vd.ma_van_don
+            FROM hoa_don hd WITH (UPDLOCK,HOLDLOCK)
+            JOIN van_don_ghn vd WITH (UPDLOCK,HOLDLOCK) ON vd.id_hoa_don=hd.id
+            WHERE hd.id=? AND hd.loai_don IN (1,2) AND ISNULL(hd.xoa_mem,0)=0
+            """,id);
+        if(don.isEmpty()) throw new IllegalArgumentException("Không tìm thấy đơn online có vận đơn GHN.");
+        if(((Number)don.get(0).get("trang_thai_hien_tai")).intValue()!=4)
+            throw new IllegalArgumentException("Chỉ xác nhận đã giao cho đơn đang vận chuyển.");
+        if(don.get(0).get("ma_van_don")==null)
+            throw new IllegalArgumentException("Đơn chưa có mã vận đơn GHN.");
+
+        jdbc.update("UPDATE van_don_ghn SET trang_thai='delivered',ngay_cap_nhat=SYSDATETIME() WHERE id_hoa_don=?",id);
+        hoanTatDonDaGiao(id,"Cửa hàng xác nhận đơn đã giao thành công.");
+    }
+
+    private void hoanTatDonDaGiao(int id,String ghiChu) {
+        var don=jdbc.queryForList("""
+            SELECT trang_thai_hien_tai,tong_tien_sau_giam FROM hoa_don WITH (UPDLOCK,HOLDLOCK)
+            WHERE id=? AND loai_don IN (1,2) AND ISNULL(xoa_mem,0)=0
+            """,id);
+        if(don.isEmpty() || ((Number)don.get(0).get("trang_thai_hien_tai")).intValue()!=4) return;
+
+        int capNhat=jdbc.update("""
+            UPDATE hoa_don SET trang_thai_hien_tai=5,ngay_cap_nhat=SYSDATETIME()
+            WHERE id=? AND loai_don IN (1,2) AND trang_thai_hien_tai=4 AND ISNULL(xoa_mem,0)=0
+            """,id);
+        if(capNhat!=1) return;
+
+        boolean thuCod=ghiNhanCodKhiGhnGiao(id,(BigDecimal)don.get(0).get("tong_tien_sau_giam"));
+        jdbc.update("""
+            INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,loai_nguoi_thuc_hien)
+            VALUES (?,5,?,'he_thong')
+            """,id,ghiChu+(thuCod?" Đã ghi nhận tiền COD.":""));
+        if(chuongTrucTuyen!=null) chuongTrucTuyen.donThayDoi(id);
+    }
+
+    private boolean ghiNhanCodKhiGhnGiao(int id,BigDecimal tongTien) {
+        var ptDon=jdbc.queryForList("""
+            SELECT TOP 1 pt.nha_cung_cap FROM giao_dich_thanh_toan gd
+            JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
+            WHERE gd.id_hoa_don=? AND gd.trang_thai<>N'da_huy' AND ISNULL(gd.xoa_mem,0)=0 ORDER BY gd.id DESC
+            """,id);
+        if(ptDon.isEmpty() || !"COD".equals(ptDon.get(0).get("nha_cung_cap"))) return false;
+        BigDecimal daThu=jdbc.queryForObject("""
+            SELECT ISNULL(SUM(so_tien),0) FROM giao_dich_thanh_toan
+            WHERE id_hoa_don=? AND trang_thai=N'thanh_cong' AND ISNULL(xoa_mem,0)=0
+            """,BigDecimal.class,id);
+        BigDecimal conLai=tongTien.subtract(daThu==null?BigDecimal.ZERO:daThu).max(BigDecimal.ZERO);
+        if(conLai.signum()==0) return false;
+        var ptCod=jdbc.queryForList("""
+            SELECT TOP 1 id FROM phuong_thuc_thanh_toan
+            WHERE nha_cung_cap=N'COD' AND trang_thai=1 AND ISNULL(xoa_mem,0)=0 ORDER BY id
+            """);
+        if(ptCod.isEmpty()) throw new IllegalStateException("Không tìm thấy phương thức COD để ghi nhận tiền thu hộ.");
+        jdbc.update("""
+            UPDATE giao_dich_thanh_toan SET trang_thai=N'da_huy',thoi_gian_cap_nhat=SYSDATETIME(),
+                ghi_chu=N'GHN xác nhận giao hàng và thu hộ COD'
+            WHERE id_hoa_don=? AND trang_thai=N'cho_thanh_toan' AND ISNULL(xoa_mem,0)=0
+            """,id);
+        jdbc.update("""
+            INSERT INTO giao_dich_thanh_toan(id_hoa_don,id_phuong_thuc_thanh_toan,so_tien,trang_thai,ghi_chu)
+            VALUES (?,?,?,N'thanh_cong',N'GHN xác nhận đã giao hàng và thu tiền COD')
+            """,id,ptCod.get(0).get("id"),conLai);
+        jdbc.update("UPDATE hoa_don SET ngay_thanh_toan=COALESCE(ngay_thanh_toan,SYSDATETIME()),ngay_cap_nhat=SYSDATETIME() WHERE id=?",id);
+        return true;
     }
 }

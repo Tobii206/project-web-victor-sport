@@ -2,6 +2,7 @@ package com.example.victorsport.Service;
 
 import com.example.victorsport.Config.GhnConfig;
 import com.example.victorsport.Dto.TinhPhiGhnForm;
+import com.example.victorsport.Dto.TinhPhiGuiTraGhnForm;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -34,6 +35,13 @@ public class GhnService {
         return RestClient.builder().requestFactory(factory);
     }
     public boolean sanSang() { return config.sanSang(); }
+    public boolean khoTraHangSanSang() {return !config.getFromAddress().isBlank()&&!config.getFromProvinceName().isBlank()
+            &&!config.getFromWardName().isBlank()&&config.getFromPhone().matches("0[0-9]{9}");}
+    public String tenKho(){return config.getFromName();}
+    public String sdtKho(){return config.getFromPhone();}
+    public String diaChiKho(){return config.getFromAddress();}
+    public String tinhKho(){return config.getFromProvinceName();}
+    public String xaKho(){return config.getFromWardName();}
 
     private Object goi(String duongDan, Map<String,Object> body) {
         if (!sanSang()) throw new IllegalStateException("Chưa cấu hình GHN thử nghiệm. Vui lòng điền GHN_TOKEN, GHN_SHOP_ID và bật GHN_ENABLED.");
@@ -122,6 +130,12 @@ public class GhnService {
     }
     public Map<String,Object> xemTruoc(Map<String,Object> body) {return banDo(goi("/v2/shipping-order/preview",themKhoGui(body)));}
     public Map<String,Object> taoDon(Map<String,Object> body) {return banDo(goi("/v2/shipping-order/create",themKhoGui(body)));}
+    /** Tạo vận đơn chiều khách gửi về cửa hàng; sender/receiver đã được chỉ định riêng trong body. */
+    public Map<String,Object> taoDonTraHang(Map<String,Object> body) {
+        if(!khoTraHangSanSang())
+            throw new IllegalStateException("Thông tin kho nhận hàng GHN của cửa hàng chưa đầy đủ.");
+        return banDo(goi("/v2/shipping-order/create",body));
+    }
     private Map<String,Object> themKhoGui(Map<String,Object> body) {
         var ketQua=new LinkedHashMap<>(body);
         if(!config.getFromAddress().isBlank()) {
@@ -171,6 +185,28 @@ public class GhnService {
             throw new IllegalStateException("GHN chưa trả phí giao hàng. Vui lòng thử lại.");
         BigDecimal phi=new BigDecimal(total.toString());
         if(phi.signum()<0) throw new IllegalStateException("Phí GHN không hợp lệ.");
+        return phi;
+    }
+
+    /** Báo giá chiều khách gửi hàng trả về kho cửa hàng. */
+    public BigDecimal tinhPhiGuiTra(TinhPhiGuiTraGhnForm form,int khoiLuong,int dai,int rong,int cao) {
+        if(config.getFromDistrictId()<=0 || config.getFromWardCode().isBlank())
+            throw new IllegalStateException("Chưa cấu hình mã quận/huyện và phường/xã GHN của kho cửa hàng.");
+        if(huyen(form.tinh()).stream().noneMatch(r -> r.get("id").equals(form.huyen().toString()))
+                || xa(form.huyen()).stream().noneMatch(r -> r.get("id").equals(form.xa())))
+            throw new IllegalArgumentException("Địa chỉ gửi hàng GHN không khớp. Vui lòng chọn lại tỉnh và phường/xã.");
+        Map<String,Object> body=new LinkedHashMap<>();
+        body.put("from_district_id",form.huyen()); body.put("from_ward_code",form.xa());
+        body.put("to_district_id",config.getFromDistrictId()); body.put("to_ward_code",config.getFromWardCode());
+        body.put("service_type_id",2); body.put("weight",khoiLuong);
+        body.put("length",dai); body.put("width",rong); body.put("height",cao);
+        body.put("insurance_value",0);
+        Object data=goi("/v2/shipping-order/fee",body);
+        if(!(data instanceof Map<?,?> row) || !(row.get("total") instanceof Number total))
+            throw new IllegalStateException("GHN chưa trả phí gửi hàng về. Vui lòng thử lại.");
+        BigDecimal phi=new BigDecimal(total.toString());
+        if(phi.signum()<0 || phi.compareTo(new BigDecimal("1000000"))>0 || phi.stripTrailingZeros().scale()>0)
+            throw new IllegalStateException("Phí GHN trả về không hợp lệ.");
         return phi;
     }
 }

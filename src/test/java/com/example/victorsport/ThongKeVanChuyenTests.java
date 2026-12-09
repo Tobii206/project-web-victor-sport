@@ -24,7 +24,11 @@ class ThongKeVanChuyenTests {
         var tong=(Map<?,?>)kq.get("tongQuan");
         assertEquals(new BigDecimal("100000"),tong.get("trung_binh_don"));
         assertEquals(new BigDecimal("20.0"),tong.get("ty_le_huy"));
+        verify(jdbc).queryForMap(argThat(sql -> sql.contains("hd.tong_tien_sau_giam,0)-ISNULL(hd.phi_van_chuyen,0)-ISNULL(hd.tong_tien_da_hoan,0)")),any(Object[].class));
         verify(jdbc).queryForList(argThat(sql -> sql.contains("GROUP BY CASE WHEN hd.loai_don") && sql.contains("hd.loai_don=1") && sql.contains("hd.trang_thai_hien_tai=5")),eq(ngay.atStartOfDay()),eq(ngay.plusDays(1).atStartOfDay()));
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("GROUP BY CASE WHEN hd.loai_don") && sql.contains("ISNULL(hd.phi_van_chuyen,0)")),eq(ngay.atStartOfDay()),eq(ngay.plusDays(1).atStartOfDay()));
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("JOIN khach_hang") && sql.contains("AS chi_tieu") && sql.contains("ISNULL(hd.phi_van_chuyen,0)")),eq(ngay.atStartOfDay()),eq(ngay.plusDays(1).atStartOfDay()));
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("CAST(hd.ngay_tao AS DATE)") && sql.contains("ISNULL(hd.phi_van_chuyen,0)")),eq(ngay.atStartOfDay()),eq(ngay.plusDays(1).atStartOfDay()));
         verify(jdbc).queryForMap(argThat(sql -> sql.contains("AS da_thu") && sql.contains("gd.trang_thai=N'thanh_cong'") && sql.contains("hd.trang_thai_hien_tai=5")),eq(ngay.atStartOfDay()),eq(ngay.plusDays(1).atStartOfDay()));
     }
 
@@ -35,6 +39,27 @@ class ThongKeVanChuyenTests {
         var tong=(Map<?,?>)new ThongKeService(jdbc).thongKe(ngay,ngay,"tat-ca").get("tongQuan");
         assertEquals(BigDecimal.ZERO,tong.get("trung_binh_don"));
         assertEquals(BigDecimal.ZERO,tong.get("ty_le_huy"));
+    }
+
+    @Test void thongKeKenhQuayCoCanhBaoTonVaDanhSachSanPhamTiemNang() {
+        var jdbc=mock(JdbcTemplate.class);var ngay=LocalDate.of(2026,10,29);
+        when(jdbc.queryForMap(anyString(),any(Object[].class)))
+                .thenReturn(Map.of("so_don",0,"hoan_tat",0,"da_huy",0,"doanh_thu",new BigDecimal("100000")))
+                .thenReturn(Map.of("so_doi",0,"khach_mua",0,"phi_ship",0,"uu_dai",0,"da_thu",0,"phi_gui_tra",new BigDecimal("18000")))
+                .thenReturn(Map.of("so_mau",0,"so_doi",0,"het_hang",0,"sap_het",0));
+        when(jdbc.queryForList(anyString(),any(Object[].class))).thenReturn(List.of());
+
+        var ketQua=new ThongKeService(jdbc).thongKe(ngay,ngay,"quay");
+
+        assertTrue(ketQua.containsKey("canhBaoTonKho"));
+        assertTrue(ketQua.containsKey("sanPhamTiemNang"));
+        assertEquals(new BigDecimal("82000"),((Map<?,?>)ketQua.get("tongQuan")).get("doanh_thu_sau_chi_phi_gui_tra"));
+        verify(jdbc).queryForMap(argThat(sql -> sql.contains("giao_dich_hoan_tien gt") && !sql.contains("yeu_cau_doi_hang dh")),any(Object[].class));
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("hd.loai_don IN (0,2)") && sql.contains("GROUP BY sp.id")
+                && sql.contains("so_luong_ky_truoc")),any(Object[].class));
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("ct.so_luong") && sql.contains("<=5")
+                && sql.contains("ten_kich_thuoc") && sql.contains("CASE ct.doi_tuong")
+                && sql.contains("N'Nam'") && sql.contains("N'Nữ'") && sql.contains("N'Unisex'")));
     }
 
     MockHttpSession phien(String quyen) {
@@ -52,6 +77,11 @@ class ThongKeVanChuyenTests {
         mvc.perform(get("/quan-ly/van-chuyen/ghn/dia-chi").session(phien("Nhân viên"))).andExpect(status().isForbidden());
         mvc.perform(post("/quan-ly/van-chuyen/ghn/tinh-phi").session(phien("Nhân viên"))).andExpect(status().isForbidden());
         verifyNoInteractions(tk,vc,ghn);
+    }
+
+    @Test void chinhSachDoiTraMoDuocKhongCanDangNhap() throws Exception {
+        var mvc=MockMvcBuilders.standaloneSetup(new ChinhSachKhachHangController()).build();
+        mvc.perform(get("/chinh-sach-doi-tra")).andExpect(status().isOk()).andExpect(view().name("client/policy/returns"));
     }
     @Test void validatePhiTruocKhiGoiGhn() throws Exception {
         var ghn=mock(GhnService.class);

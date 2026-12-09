@@ -1,5 +1,6 @@
 package com.example.victorsport.Service;
 
+import com.example.victorsport.Dto.TinhPhiGuiTraGhnForm;
 import java.math.*;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -9,11 +10,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class TraHangService {
-    private static final BigDecimal TY_LE_HOAN_TIEN=new BigDecimal("0.70");
+    private static final BigDecimal TY_LE_HOAN_TIEN=new BigDecimal("0.80");
     public record Quyen(Integer khach,boolean vangLai,Integer nhanVien) {}
-    private record TaiKhoanNganHang(String nganHang,String soTaiKhoan,String chuTaiKhoan) {}
     public static final List<String> LY_DO=List.of("Giao nhầm sản phẩm","Sản phẩm bị lỗi","Không đúng mô tả","Không còn nhu cầu");
-    public static final List<String> NGAN_HANG=List.of("Vietcombank","VietinBank","BIDV","Agribank","Techcombank","MB Bank","ACB","VPBank","TPBank","Sacombank","SHB","MSB","HDBank","OCB","NCB","Eximbank","Nam A Bank");
     public static final Map<String,String> TRANG_THAI;
     static {
         var m=new LinkedHashMap<String,String>();
@@ -23,7 +22,9 @@ public class TraHangService {
     }
     private final JdbcTemplate jdbc;
     @org.springframework.beans.factory.annotation.Autowired(required=false) private ChuongTrucTuyenService chuong;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private GhnService ghn;
     public TraHangService(JdbcTemplate jdbc){this.jdbc=jdbc;}
+    public boolean ghnTraHangSanSang(){return ghn!=null&&ghn.sanSang()&&ghn.khoTraHangSanSang();}
     private void admin(Quyen q){
         if(q==null || q.nhanVien()==null || jdbc.queryForList("""
             SELECT nv.id FROM nhan_vien nv JOIN quyen_han q ON q.id=nv.id_quyen_han
@@ -130,7 +131,7 @@ public class TraHangService {
         var budgets=phanBo(dong,nganSach(hd));boolean conHang=false;
         for(var d:dong){int con=n(d.get("so_luong"))-n(d.get("so_luong_da_tra"));d.put("con_tra",con);d.put("gia_tri_hoan",con>0?tienHoanDong(d,budgets.get(n(d.get("id"))),con):BigDecimal.ZERO);conHang|=con>0;}
         if(!conHang)loi="Các sản phẩm trong đơn đã được trả hết.";
-        return new LinkedHashMap<>(Map.of("don",hd,"dong",dong,"cacYeuCau",ds,"loiDieuKien",loi,"lyDo",LY_DO,"nganHang",NGAN_HANG));
+        return new LinkedHashMap<>(Map.of("don",hd,"dong",dong,"cacYeuCau",ds,"loiDieuKien",loi,"lyDo",LY_DO));
     }
     public static Map<Integer,Integer> soLuong(List<Integer> ids,Map<String,String> form,String prefix){
         if(ids==null || ids.isEmpty() || ids.size()>50)throw new IllegalArgumentException("Chọn từ 1 đến 50 dòng sản phẩm cần trả.");
@@ -142,17 +143,6 @@ public class TraHangService {
         catch(NumberFormatException ex){throw new IllegalArgumentException("Số lượng phải là số nguyên hợp lệ, từ "+min+" đến "+max+".");}
     }
     private static String chuoi(String v,int min,int max,String nhan){v=v==null?"":v.trim();if(v.length()<min||v.length()>max)throw new IllegalArgumentException(nhan+" phải có từ "+min+" đến "+max+" ký tự.");return v;}
-    private TaiKhoanNganHang taiKhoanNganHang(Map<String,String> f){
-        String bank=f.get("nganHang"),stk=chuoi(f.get("soTaiKhoan"),6,34,"Số tài khoản");
-        String ten=chuoi(f.get("chuTaiKhoan"),2,100,"Chủ tài khoản").replaceAll("\\s+"," ").toUpperCase(Locale.ROOT);
-        if(!NGAN_HANG.contains(bank)||!stk.matches("[0-9]{6,34}")||!ten.matches("[\\p{L} ]{2,100}"))
-            throw new IllegalArgumentException("Ngân hàng, số tài khoản hoặc tên chủ tài khoản không hợp lệ.");
-        return new TaiKhoanNganHang(bank,stk,ten);
-    }
-    private void xacNhanTaiKhoan(Map<String,String> f){
-        if(!"1".equals(f.get("xacNhanTaiKhoan")))
-            throw new IllegalArgumentException("Vui lòng xác nhận ngân hàng, số tài khoản và tên chủ tài khoản chính xác.");
-    }
     private List<byte[]> anhHopLe(List<MultipartFile> files){
         var list=files==null?List.<MultipartFile>of():files.stream().filter(f->f!=null&&!f.isEmpty()).toList();
         if(list.isEmpty()||list.size()>5)throw new IllegalArgumentException("Vui lòng chọn 1–5 ảnh JPG/PNG làm minh chứng.");
@@ -180,12 +170,10 @@ public class TraHangService {
         if(!jdbc.queryForList("SELECT id FROM yeu_cau_doi_hang WHERE id_hoa_don=? AND trang_thai NOT IN ('DA_DOI_HANG','TU_CHOI','DA_HUY')",id).isEmpty())throw new IllegalArgumentException("Đơn đang có yêu cầu đổi hàng được xử lý.");
         if(chon==null||chon.isEmpty()||chon.size()>50)throw new IllegalArgumentException("Chọn ít nhất một sản phẩm cần trả.");
         String lyDo=f.get("lyDo"),cach=f.get("hinhThuc"),method=f.get("phuongThuc");
-        if(!LY_DO.contains(lyDo)||!Set.of("GUI_HANG","TAI_CUA_HANG").contains(Objects.toString(cach,""))||!Set.of("CASH","BANK").contains(Objects.toString(method,"")))throw new IllegalArgumentException("Lý do, hình thức trả hoặc phương thức hoàn tiền không hợp lệ.");
+        if("BANK".equals(method))throw new IllegalArgumentException("Nhập tài khoản ngân hàng để nhận hoàn tiền đang phát triển. Hiện tại cửa hàng hỗ trợ hoàn tiền mặt tại cửa hàng.");
+        if(!LY_DO.contains(lyDo)||!Set.of("GUI_HANG","TAI_CUA_HANG").contains(Objects.toString(cach,""))||!"CASH".equals(method))throw new IllegalArgumentException("Lý do, hình thức trả hoặc phương thức hoàn tiền không hợp lệ.");
         if(n(hd.get("loai_don"))==0&&!"TAI_CUA_HANG".equals(cach))throw new IllegalArgumentException("Đơn mua tại quầy cần mang hàng đến cửa hàng để trả.");
         String ghi=chuoi(f.get("ghiChu"),0,1000,"Ghi chú"),bank=null,stk=null,ten=null;
-        if("BANK".equals(method)){
-            xacNhanTaiKhoan(f);var tk=taiKhoanNganHang(f);bank=tk.nganHang();stk=tk.soTaiKhoan();ten=tk.chuTaiKhoan();
-        }
         var dong=dongDon(id);var budgets=phanBo(dong,nganSach(hd));var amounts=new LinkedHashMap<Integer,BigDecimal>();BigDecimal tong=BigDecimal.ZERO;
         for(var d:dong){int row=n(d.get("id"));if(!chon.containsKey(row))continue;Integer sl=chon.get(row);if(sl==null)throw new IllegalArgumentException("Số lượng trả không hợp lệ.");
             BigDecimal amount=tienHoanDong(d,budgets.get(row),sl);amounts.put(row,amount);tong=tong.add(amount);}
@@ -219,37 +207,79 @@ public class TraHangService {
         """,yc);}
     public byte[] anh(int yc,int anh,Quyen q){don(idDon(yc),q,false);var ds=jdbc.queryForList("SELECT du_lieu FROM anh_minh_chung_tra_hang WHERE id=? AND id_yeu_cau=?",anh,yc);if(ds.isEmpty())throw new IllegalArgumentException("Không tìm thấy ảnh.");return (byte[])ds.get(0).get("du_lieu");}
     private Map<String,Object> khoa(int yc,Quyen q){don(idDon(yc),q,true);return new HashMap<>(jdbc.queryForMap("SELECT * FROM yeu_cau_tra_hang WITH (UPDLOCK,HOLDLOCK) WHERE id=?",yc));}
-    @Transactional public void capNhatTaiKhoanHoan(int yc,Quyen q,Map<String,String> f){
-        var y=khoa(yc,q);String tt=Objects.toString(y.get("trang_thai"),"");
-        if(!Set.of("CHO_XAC_NHAN","DA_XAC_NHAN").contains(tt))
-            throw new IllegalArgumentException("Chỉ có thể sửa tài khoản trước khi gửi hoặc bàn giao hàng trả.");
-        if(!"BANK".equals(y.get("phuong_thuc_hoan")))
-            throw new IllegalArgumentException("Yêu cầu này không hoàn tiền qua tài khoản ngân hàng.");
-        xacNhanTaiKhoan(f);var tk=taiKhoanNganHang(f);
-        if(Objects.equals(tk.nganHang(),y.get("ngan_hang"))&&Objects.equals(tk.soTaiKhoan(),y.get("so_tai_khoan"))
-                &&Objects.equals(tk.chuTaiKhoan(),Objects.toString(y.get("chu_tai_khoan"),"").trim().replaceAll("\\s+"," ").toUpperCase(Locale.ROOT)))
-            throw new IllegalArgumentException("Thông tin tài khoản chưa thay đổi.");
-        if(jdbc.update("UPDATE yeu_cau_tra_hang SET ngan_hang=?,so_tai_khoan=?,chu_tai_khoan=?,ngay_cap_nhat=SYSDATETIME() WHERE id=? AND trang_thai IN ('CHO_XAC_NHAN','DA_XAC_NHAN')",
-                tk.nganHang(),tk.soTaiKhoan(),tk.chuTaiKhoan(),yc)!=1)
-            throw new IllegalArgumentException("Yêu cầu đã chuyển bước xử lý. Vui lòng tải lại trang.");
-        String note="Khách hàng đã xác nhận và cập nhật thông tin tài khoản nhận hoàn tiền.";
-        lichSu(yc,tt,note,q);ghiNhanThongBao(yc,tt,q);bao(n(idDon(yc)));
-    }
     private void chuyen(int yc,String tu,String den,String note,Quyen q){
         if(jdbc.update("UPDATE yeu_cau_tra_hang SET trang_thai=?,ngay_cap_nhat=SYSDATETIME() WHERE id=? AND trang_thai=?",den,yc,tu)!=1)throw new IllegalArgumentException("Trạng thái đã thay đổi. Vui lòng tải lại trang.");
         lichSu(yc,den,note,q);ghiNhanThongBao(yc,den,q);bao(idDon(yc));
     }
-    @Transactional public void khachXuLy(int yc,Quyen q,String thaoTac,String hang,String ma){
+    @Transactional public void khachXuLy(int yc,Quyen q,String thaoTac){
         var y=khoa(yc,q);String tt=y.get("trang_thai").toString();
         if("huy".equals(thaoTac)){
             if(!Set.of("CHO_XAC_NHAN","DA_XAC_NHAN").contains(tt))throw new IllegalArgumentException("Chỉ hủy yêu cầu trước khi gửi hoặc bàn giao hàng.");
             chuyen(yc,tt,"DA_HUY","Khách hàng hủy yêu cầu trả hàng.",q);
-        }else if("gui-hang".equals(thaoTac)){
-            if(!"DA_XAC_NHAN".equals(tt)||!"GUI_HANG".equals(y.get("hinh_thuc_tra")))throw new IllegalArgumentException("Yêu cầu phải được duyệt và chọn gửi hàng về.");
-            hang=chuoi(hang,2,100,"Hãng vận chuyển");ma=chuoi(ma,3,100,"Mã vận đơn");if(!ma.matches("[A-Za-z0-9_-]{3,100}"))throw new IllegalArgumentException("Mã vận đơn không hợp lệ.");
-            jdbc.update("UPDATE yeu_cau_tra_hang SET hang_van_chuyen=?,ma_van_don=? WHERE id=?",hang,ma,yc);
-            chuyen(yc,tt,"DANG_GUI_HANG","Khách đã gửi hàng về: "+hang+" · "+ma,q);
         }else throw new IllegalArgumentException("Thao tác không hợp lệ.");
+    }
+    @Transactional public String taoVanDonTraGhn(int yc,Quyen q){
+        return taoVanDonTraGhn(yc,q,false);
+    }
+    /** Called only by the server-side retry worker after a store accepts a return-by-mail request. */
+    @Transactional public String taoVanDonTraGhnTuDong(int yc){
+        return taoVanDonTraGhn(yc,null,true);
+    }
+    private String taoVanDonTraGhn(int yc,Quyen q,boolean heThong){
+        if(!ghnTraHangSanSang())throw new IllegalStateException("GHN chưa sẵn sàng nhận hàng trả. Hệ thống sẽ tự thử lại khi cấu hình GHN đầy đủ.");
+        var y=heThong?new HashMap<>(jdbc.queryForMap("SELECT * FROM yeu_cau_tra_hang WITH (UPDLOCK,HOLDLOCK) WHERE id=?",yc)):khoa(yc,q);String tt=String.valueOf(y.get("trang_thai"));
+        if(!"DA_XAC_NHAN".equals(tt)||!"GUI_HANG".equals(y.get("hinh_thuc_tra")))
+            throw new IllegalArgumentException("Yêu cầu chưa được cửa hàng duyệt gửi hàng.");
+        if(y.get("ma_van_don")!=null)return String.valueOf(y.get("ma_van_don"));
+        var hd=heThong?jdbc.queryForMap("SELECT * FROM hoa_don WHERE id=? AND ISNULL(xoa_mem,0)=0",n(y.get("id_hoa_don"))):don(n(y.get("id_hoa_don")),q,false);
+        String tenNguoiGui=Objects.toString(hd.get("ten_khach_hang"),"").trim();
+        String sdtNguoiGui=Objects.toString(hd.get("so_dien_thoai_khach_hang"),"").trim();
+        String diaChiGoc=Objects.toString(hd.get("dia_chi_khach_hang"),"").trim();
+        if(tenNguoiGui.isBlank()||!sdtNguoiGui.matches("0[0-9]{9}")||diaChiGoc.isBlank())
+            throw new IllegalArgumentException("Đơn hàng thiếu tên, số điện thoại hoặc địa chỉ nhận hàng hợp lệ để tạo vận đơn GHN.");
+        String tenTinh,tenXa,duoiDiaChi="";
+        var khuVuc=jdbc.queryForList("SELECT ten_tinh,ten_xa FROM van_don_ghn WHERE id_hoa_don=?",n(y.get("id_hoa_don")));
+        if(!khuVuc.isEmpty()){
+            tenTinh=Objects.toString(khuVuc.get(0).get("ten_tinh"),"").trim();
+            tenXa=Objects.toString(khuVuc.get(0).get("ten_xa"),"").trim();
+            duoiDiaChi=", "+tenXa+", "+tenTinh;
+        }else{
+            String[] phan=Arrays.stream(diaChiGoc.split(",")).map(String::trim).filter(v->!v.isBlank()).toArray(String[]::new);
+            if(phan.length<3)throw new IllegalArgumentException("Địa chỉ trong đơn hàng chưa có phường/xã và tỉnh/thành để GHN lấy hàng.");
+            tenTinh=phan[phan.length-1];tenXa=phan[phan.length-2];
+            diaChiGoc=String.join(", ",Arrays.copyOf(phan,phan.length-2));duoiDiaChi=", "+tenXa+", "+tenTinh;
+        }
+        if(tenTinh.isBlank()||tenXa.isBlank())throw new IllegalArgumentException("Địa chỉ GHN của đơn hàng chưa đủ tỉnh/thành và phường/xã.");
+        String diaChi=diaChiGoc.toLowerCase(Locale.ROOT).endsWith(duoiDiaChi.toLowerCase(Locale.ROOT))?diaChiGoc:diaChiGoc+duoiDiaChi;
+        if(diaChi.length()>255)throw new IllegalArgumentException("Địa chỉ lấy hàng trong đơn vượt quá 255 ký tự GHN cho phép.");
+        long soLuong=jdbc.queryForList("SELECT so_luong FROM chi_tiet_tra_hang WHERE id_yeu_cau=? AND duoc_duyet=1",yc)
+                .stream().mapToLong(row->n(row.get("so_luong"))).sum();
+        if(soLuong<1||soLuong>1000)throw new IllegalArgumentException("Số lượng sản phẩm được duyệt không hợp lệ để gửi GHN.");
+        int[] kt=ghn.kichThuoc((int)soLuong);
+        String maDonShop="TH"+yc;
+        var body=new LinkedHashMap<String,Object>();
+        body.put("from_name",tenNguoiGui);body.put("from_phone",sdtNguoiGui);body.put("from_address",diaChi);
+        body.put("from_province_name",tenTinh);body.put("from_ward_name",tenXa);body.put("is_new_from_address",true);
+        body.put("to_name",ghn.tenKho());body.put("to_phone",ghn.sdtKho());body.put("to_address",ghn.diaChiKho());
+        body.put("to_province_name",ghn.tinhKho());body.put("to_ward_name",ghn.xaKho());body.put("is_new_to_address",true);
+        body.put("payment_type_id",2); // Người nhận là cửa hàng, cửa hàng chịu phí gửi trả.
+        body.put("required_note","KHONGCHOXEMHANG");body.put("service_type_id",2);
+        body.put("content","Hàng khách trả VictorSport");body.put("weight",kt[0]);body.put("length",kt[1]);body.put("width",kt[2]);body.put("height",kt[3]);
+        body.put("insurance_value",0);body.put("cod_amount",0);body.put("client_order_code",maDonShop);
+        var data=ghn.taoDonTraHang(body);String ma=Objects.toString(data.get("order_code"),"");
+        if(!ma.matches("[A-Za-z0-9_-]{1,50}"))throw new IllegalStateException("GHN chưa trả mã vận đơn hợp lệ. Vui lòng thử lại với cùng yêu cầu.");
+        BigDecimal phi=ghn.docPhi(data);
+        if(jdbc.update("UPDATE yeu_cau_tra_hang SET hang_van_chuyen=N'GHN',ma_van_don=?,phi_gui_tra_ghn=?,ngay_cap_nhat=SYSDATETIME() WHERE id=? AND trang_thai='DA_XAC_NHAN' AND ma_van_don IS NULL",ma,phi,yc)!=1)
+            throw new IllegalArgumentException("Trạng thái yêu cầu vừa thay đổi. Tải lại trang để kiểm tra mã vận đơn.");
+        String ghiChu="Đã tạo vận đơn GHN chiều khách → cửa hàng: "+ma+" · phí gửi cửa hàng chịu "+phi.toPlainString()+" đ.";
+        if(heThong){
+            String note=ghiChu;
+            if(jdbc.update("UPDATE yeu_cau_tra_hang SET trang_thai='DANG_GUI_HANG',ngay_cap_nhat=SYSDATETIME() WHERE id=? AND trang_thai='DA_XAC_NHAN'",yc)!=1)throw new IllegalArgumentException("Trạng thái yêu cầu vừa thay đổi.");
+            jdbc.update("INSERT INTO lich_su_tra_hang(id_yeu_cau,trang_thai,noi_dung) VALUES(?,'DANG_GUI_HANG',?)",yc,note);
+            jdbc.update("INSERT INTO lich_su_hoa_don(id_hoa_don,trang_thai,ghi_chu,loai_nguoi_thuc_hien) VALUES(?,?,?,'he_thong')",n(y.get("id_hoa_don")),n(hd.get("trang_thai_hien_tai")),"Trả hàng · "+note);
+            bao(n(y.get("id_hoa_don")));
+        }else chuyen(yc,tt,"DANG_GUI_HANG",ghiChu,q);
+        return ma;
     }
     @Transactional public void quanTri(int yc,Quyen q,String action,Map<String,String> f){
         admin(q);var y=khoa(yc,q);String tt=y.get("trang_thai").toString();String note=chuoi(f.get("ghiChu"),0,1000,"Ghi chú xử lý");
@@ -310,6 +340,10 @@ public class TraHangService {
         String ma=chuoi(f.get("maGiaoDich"),0,100,"Mã phiếu chi / giao dịch hoàn tiền");if(ma.isBlank())ma=maPhieuHoan(yc);
         if(!ma.matches("[A-Za-z0-9_./-]{3,100}"))throw new IllegalArgumentException("Mã giao dịch hoàn tiền không hợp lệ.");
         if(!jdbc.queryForList("SELECT id FROM giao_dich_hoan_tien WHERE id_yeu_cau=? OR ma_giao_dich=?",yc,ma).isEmpty())throw new IllegalArgumentException("Yêu cầu hoặc mã giao dịch này đã được ghi nhận hoàn tiền.");
+        // Cước không lấy từ form: dùng số GHN đã lưu khi tạo vận đơn trả hàng.
+        BigDecimal phiGuiTra=tien(y.get("phi_gui_tra_ghn"));
+        if(phiGuiTra.signum()<0||phiGuiTra.stripTrailingZeros().scale()>0)throw new IllegalStateException("Cước GHN đã lưu không hợp lệ.");
+        if(!"GUI_HANG".equals(y.get("hinh_thuc_tra")))phiGuiTra=BigDecimal.ZERO;
         var cacDong=dongTra(yc);var dongDuyet=cacDong.stream().filter(this::duocDuyet).toList();
         if(dongDuyet.isEmpty()||dongDuyet.stream().map(d->tien(tienTheoDong.get(n(d.get("id"))))).reduce(BigDecimal.ZERO,BigDecimal::add).compareTo(amount)!=0)
             throw new IllegalArgumentException("Tiền hoàn không khớp các sản phẩm được duyệt.");
@@ -321,7 +355,7 @@ public class TraHangService {
             if(dat>0 && jdbc.update("UPDATE chi_tiet_san_pham SET so_luong=ISNULL(so_luong,0)+? WHERE id=? AND ISNULL(so_luong,0)<=2147483647-?",dat,d.get("id_chi_tiet_san_pham"),dat)!=1)throw new IllegalArgumentException("Không thể nhập lại tồn kho.");
             if(loi>0)jdbc.update("INSERT INTO san_pham_hoan_tra(id_chi_tiet_tra,id_chi_tiet_san_pham,so_luong,ghi_chu) VALUES(?,?,?,?)",d.get("id"),d.get("id_chi_tiet_san_pham"),loi,y.get("ly_do"));
         }
-        jdbc.update("INSERT INTO giao_dich_hoan_tien(id_yeu_cau,id_hoa_don,so_tien,phuong_thuc,ma_giao_dich,id_nhan_vien) VALUES(?,?,?,?,?,?)",yc,id,amount,y.get("phuong_thuc_hoan"),ma,q.nhanVien());
+        jdbc.update("INSERT INTO giao_dich_hoan_tien(id_yeu_cau,id_hoa_don,so_tien,phuong_thuc,ma_giao_dich,id_nhan_vien,phi_gui_tra) VALUES(?,?,?,?,?,?,?)",yc,id,amount,y.get("phuong_thuc_hoan"),ma,q.nhanVien(),phiGuiTra);
         jdbc.update("UPDATE yeu_cau_tra_hang SET so_tien_hoan=? WHERE id=?",amount,yc);
         if(jdbc.update("UPDATE hoa_don SET tong_tien_da_hoan=tong_tien_da_hoan+CAST(? AS DECIMAL(18,2)),ngay_cap_nhat=SYSDATETIME() WHERE id=? AND tong_tien_da_hoan<=?",amount,id,nganSach(hd).subtract(amount))!=1)throw new IllegalArgumentException("Tiền hoàn đã thay đổi. Vui lòng kiểm tra lại.");
         jdbc.update("UPDATE yeu_cau_tra_hang SET ngay_hoan_tien=SYSDATETIME() WHERE id=?",yc);
@@ -346,9 +380,26 @@ public class TraHangService {
         return Map.of("danhSach",rows,"tong",tong,"trang",trang,"soTrang",pages);
     }
     public List<Map<String,Object>> hangLoi(Quyen q){admin(q);return jdbc.queryForList("""
-        SELECT TOP 100 loi.*,sp.ten_san_pham,mau.ma_chi_tiet_san_pham,kt.ten_kich_thuoc,ms.ten_mau_sac,y.ma_yeu_cau,y.id AS id_yeu_cau
+        SELECT TOP 100 loi.id,loi.so_luong,loi.ghi_chu,sp.ten_san_pham,mau.ma_chi_tiet_san_pham,
+          kt.ten_kich_thuoc,ms.ten_mau_sac,y.ma_yeu_cau,y.id AS id_yeu_cau
         FROM san_pham_hoan_tra loi JOIN chi_tiet_tra_hang ct ON ct.id=loi.id_chi_tiet_tra JOIN yeu_cau_tra_hang y ON y.id=ct.id_yeu_cau
         JOIN chi_tiet_san_pham mau ON mau.id=loi.id_chi_tiet_san_pham JOIN san_pham sp ON sp.id=mau.id_san_pham
         LEFT JOIN kich_thuoc kt ON kt.id=mau.id_kich_thuoc LEFT JOIN mau_sac ms ON ms.id=mau.id_mau_sac ORDER BY loi.id DESC
         """);}
+
+    public BigDecimal baoGiaPhiGuiTraGhn(int yc,Quyen q,TinhPhiGuiTraGhnForm form){
+        admin(q);
+        var ds=jdbc.queryForList("SELECT id_hoa_don,trang_thai,hinh_thuc_tra FROM yeu_cau_tra_hang WHERE id=?",yc);
+        if(ds.isEmpty())throw new IllegalArgumentException("Không tìm thấy yêu cầu trả hàng.");
+        var request=ds.get(0);
+        if(!"DA_DUYET_HOAN_TRA".equals(request.get("trang_thai"))||!"GUI_HANG".equals(request.get("hinh_thuc_tra")))
+            throw new IllegalArgumentException("Chỉ tính phí GHN cho yêu cầu gửi hàng về đã được duyệt.");
+        long tongDoi=jdbc.queryForList("SELECT so_luong FROM chi_tiet_tra_hang WHERE id_yeu_cau=? AND duoc_duyet=1",yc)
+                .stream().mapToLong(row->n(row.get("so_luong"))).sum();
+        if(tongDoi<1)throw new IllegalArgumentException("Yêu cầu chưa có sản phẩm được duyệt trả.");
+        if(tongDoi>1000)throw new IllegalArgumentException("Số lượng trả vượt giới hạn đóng gói GHN thông thường.");
+        if(ghn==null)throw new IllegalStateException("Chưa cấu hình dịch vụ tính phí GHN.");
+        int[] size=ghn.kichThuoc((int)tongDoi);
+        return ghn.tinhPhiGuiTra(form,size[0],size[1],size[2],size[3]);
+    }
 }

@@ -23,6 +23,8 @@ class QrDemoTests {
             .thenReturn(List.of(Map.of("tong_tien_sau_giam",new BigDecimal("220900"),"trang_thai_hien_tai",ttDon,"loai_don",0)));
         when(j.queryForList(contains("FROM giao_dich_thanh_toan gd WITH"),eq(10)))
             .thenReturn(List.of(Map.of("id",30,"so_tien",new BigDecimal("220900"),"trang_thai",tt,"da_cho",waited)));
+        when(j.queryForList(contains("AND gd.ma_yeu_cau=? ORDER BY gd.id DESC"),eq(10),eq(MA)))
+            .thenReturn(List.of(Map.of("id",30,"so_tien",new BigDecimal("220900"),"trang_thai",tt,"da_cho",waited)));
         when(j.queryForList(contains("WHERE gd.ma_yeu_cau=?"),eq(MA))).thenReturn(List.of(Map.of("id",10,"ma_hoa_don","HD00010","trang_thai_hien_tai",ttDon,"so_tien",new BigDecimal("220900"),"trang_thai",tt,"da_cho",waited)));
         when(j.queryForList(contains("FROM hoa_don WITH"),eq(10),eq(MA)))
             .thenReturn(List.of(Map.of("tong_tien_sau_giam",new BigDecimal("220900"),"trang_thai_hien_tai",ttDon,"loai_don",0)));
@@ -41,6 +43,15 @@ class QrDemoTests {
         verify(j).update(contains("INSERT INTO lich_su_hoa_don"),eq(10),eq(5));
         verify(j,never()).update(contains("chi_tiet_san_pham"),any(Object[].class));
         verify(j).update(contains("trang_thai_hien_tai=CASE"),eq(10));
+    }
+    @Test void xacNhanMaQrHienTaiBoQuaGiaoDichCuDaHuySauKhiSuaDon() {
+        var j=jdbc("cho_thanh_toan",8,1);
+        assertEquals("thanh_cong",service(j).xuLyQuet(MA,"thanh_cong"));
+        var sql=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(j,times(2)).queryForList(sql.capture(),eq(10),eq(MA));
+        assertTrue(sql.getAllValues().get(1).contains("SELECT TOP 1"));
+        assertTrue(sql.getAllValues().get(1).contains("AND gd.ma_yeu_cau=? ORDER BY gd.id DESC"));
+        verify(j).update(contains("UPDATE giao_dich_thanh_toan"),eq("thanh_cong"),eq("Đã thanh toán QR"),eq(30));
     }
     @Test void mayTinhKhongTuXacNhanThanhCongKeCaDaChoLau() {
         var j=jdbc("cho_thanh_toan",100,1);
@@ -75,6 +86,8 @@ class QrDemoTests {
     @Test void tongTienKhongKhopKhongThuTien() {
         var j=jdbc("cho_thanh_toan",8,1);
         when(j.queryForList(contains("FROM giao_dich_thanh_toan gd WITH"),eq(10)))
+            .thenReturn(List.of(Map.of("id",30,"so_tien",BigDecimal.TEN,"trang_thai","cho_thanh_toan","da_cho",8)));
+        when(j.queryForList(contains("AND gd.ma_yeu_cau=? ORDER BY gd.id DESC"),eq(10),eq(MA)))
             .thenReturn(List.of(Map.of("id",30,"so_tien",BigDecimal.TEN,"trang_thai","cho_thanh_toan","da_cho",8)));
         assertThrows(IllegalArgumentException.class,()->service(j).xuLyQuet(MA,"thanh_cong"));
         verify(j,never()).update(anyString(),any(Object[].class));
@@ -173,6 +186,10 @@ class QrDemoTests {
     @Test void taiLaiSauThatBaiHoacHetHanDoiMaKhongTaoThemDonVaTruKho() {
         for(String tt:List.of("that_bai","da_huy","cho_thanh_toan")) {
             var j=jdbcTaiLai(tt,901,1);service(j).taoLai(10,7,false,MA);
+            var sql=org.mockito.ArgumentCaptor.forClass(String.class);
+            verify(j,times(2)).queryForList(sql.capture(),eq(10));
+            assertTrue(sql.getAllValues().get(0).contains("SELECT TOP 1"));
+            assertTrue(sql.getAllValues().get(0).contains("ORDER BY gd.id DESC"));
             var ma=org.mockito.ArgumentCaptor.forClass(String.class);
             verify(j).update(contains("UPDATE giao_dich_thanh_toan SET trang_thai=N'cho_thanh_toan'"),ma.capture(),eq(new BigDecimal("220900")),eq(30),eq(MA));
             assertNotEquals(MA,ma.getValue());assertTrue(ma.getValue().matches("DEMO10[a-f0-9]{32}"));

@@ -195,6 +195,17 @@ public class QuanLySanPhamService {
         jdbc.update("UPDATE san_pham SET xoa_mem=1,trang_thai_kinh_doanh=0,nguoi_cap_nhat=?,ngay_cap_nhat=SYSDATETIME() WHERE id=?", nhanVien,id);
     }
     @Transactional
+    public void boSungTonKho(int sanPham,int bienThe,int soLuong,int nhanVien) {
+        if(soLuong<1 || soLuong>100000) throw new IllegalArgumentException("Số lượng bổ sung phải từ 1 đến 100.000 đôi.");
+        int capNhat=jdbc.update("""
+            UPDATE chi_tiet_san_pham
+            SET so_luong=ISNULL(so_luong,0)+?,nguoi_cap_nhat=?,ngay_cap_nhat=SYSDATETIME()
+            WHERE id=? AND id_san_pham=? AND ISNULL(xoa_mem,0)=0 AND ISNULL(trang_thai,1)=1
+              AND CAST(ISNULL(so_luong,0) AS BIGINT)+?<=2147483647
+            """,soLuong,nhanVien,bienThe,sanPham,soLuong);
+        if(capNhat!=1) throw new IllegalArgumentException("Mẫu giày không còn hoạt động hoặc số lượng bổ sung vượt giới hạn tồn kho. Vui lòng tải lại trang.");
+    }
+    @Transactional
     public int luuMau(int sanPham, Integer id, Map<String, String> d, int nhanVien) {
         khoaSanPham(sanPham);
         Integer mau = chonDanhMuc(d,6,true), size = chonDanhMuc(d,7,true), form = chonDanhMuc(d,8,true);

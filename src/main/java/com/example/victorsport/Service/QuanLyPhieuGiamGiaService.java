@@ -14,10 +14,13 @@ public class QuanLyPhieuGiamGiaService {
     public QuanLyPhieuGiamGiaService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public List<Map<String,Object>> tim(String tuKhoa, String trangThai) {
-        return tim(tuKhoa,trangThai,"");
+        return tim(tuKhoa,trangThai,"","","");
     }
     public List<Map<String,Object>> tim(String tuKhoa, String trangThai,String loai) {
-        String sql = "SELECT * FROM phieu_giam_gia WHERE ISNULL(xoa_mem,0)=0 AND (ten_phieu_giam_gia COLLATE Vietnamese_100_CI_AI LIKE ? OR ma_phieu_giam_gia LIKE ?)";
+        return tim(tuKhoa,trangThai,loai,"","");
+    }
+    public List<Map<String,Object>> tim(String tuKhoa,String trangThai,String kieuGiam,String tuNgay,String denNgay) {
+        String sql = "SELECT * FROM phieu_giam_gia WHERE ISNULL(xoa_mem,0)=0 AND ISNULL(ap_dung_van_chuyen,0)=0 AND (ten_phieu_giam_gia COLLATE Vietnamese_100_CI_AI LIKE ? OR ma_phieu_giam_gia LIKE ?)";
         List<Object> args = new ArrayList<>();
         args.add("%" + tuKhoa.trim() + "%"); args.add("%" + tuKhoa.trim() + "%");
         var homNay=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -30,10 +33,17 @@ public class QuanLyPhieuGiamGiaService {
             sql+=" AND trang_thai=1 AND ngay_bat_dau>? AND ngay_ket_thuc>=?";
             args.add(homNay);args.add(homNay);
         }
-        if ("0".equals(loai) || "1".equals(loai)) {sql+=" AND ap_dung_van_chuyen=?";args.add(Integer.valueOf(loai));}
+        if("TIEN".equals(kieuGiam)||"PHAN_TRAM".equals(kieuGiam)){sql+=" AND loai_phieu_giam_gia=?";args.add("TIEN".equals(kieuGiam)?1:0);}
+        LocalDate tu=parseNgay(tuNgay),den=parseNgay(denNgay);
+        if(tu!=null&&den!=null&&tu.isAfter(den))throw new IllegalArgumentException("Ngày kết thúc lọc phải bằng hoặc sau ngày bắt đầu.");
+        if(tu!=null&&den!=null){sql+=" AND ngay_bat_dau<=? AND ngay_ket_thuc>=?";args.add(den);args.add(tu);}
+        else if(tu!=null){sql+=" AND ngay_ket_thuc>=?";args.add(tu);}
+        else if(den!=null){sql+=" AND ngay_bat_dau<=?";args.add(den);}
         return jdbc.queryForList(sql + " ORDER BY id DESC", args.toArray()).stream()
                 .map(d->themTrangThai(d,homNay)).toList();
     }
+
+    private static LocalDate parseNgay(String value){if(value==null||value.isBlank())return null;try{return LocalDate.parse(value.trim());}catch(java.time.format.DateTimeParseException e){throw new IllegalArgumentException("Ngày lọc không hợp lệ.");}}
 
     private Map<String,Object> themTrangThai(Map<String,Object> data,LocalDate homNay) {
         var result=new LinkedHashMap<>(data);
@@ -53,10 +63,9 @@ public class QuanLyPhieuGiamGiaService {
     @Transactional
     public int luu(Integer id, PhieuGiamGiaForm f) {
         KiemTraUuDai.kiemTra(f.getLoai_phieu_giam_gia(), f.getGia_tri_giam_gia(), f.getNgay_bat_dau(), f.getNgay_ket_thuc());
-        if(f.getAp_dung_van_chuyen()==null || f.getChi_ap_dung_ha_noi()==null
-                || !Set.of(0,1).contains(f.getAp_dung_van_chuyen()) || !Set.of(0,1).contains(f.getChi_ap_dung_ha_noi()))
-            throw new IllegalArgumentException("Loại phiếu hoặc phạm vi áp dụng không hợp lệ.");
-        int haNoi=f.getAp_dung_van_chuyen()==1?f.getChi_ap_dung_ha_noi():0;
+        if(f.getAp_dung_van_chuyen()==null || f.getAp_dung_van_chuyen()!=0)
+            throw new IllegalArgumentException("Chỉ hỗ trợ phiếu giảm tiền hàng.");
+        int haNoi=0;
         if (id == null) {
             return jdbc.queryForObject("""
                 INSERT INTO phieu_giam_gia (ten_phieu_giam_gia,loai_phieu_giam_gia,gia_tri_giam_gia,
@@ -71,7 +80,7 @@ public class QuanLyPhieuGiamGiaService {
         int dong = jdbc.update("""
                 UPDATE phieu_giam_gia SET ten_phieu_giam_gia=?,loai_phieu_giam_gia=?,gia_tri_giam_gia=?,
                     so_tien_giam_toi_da=?,hoa_don_toi_thieu=?,so_luong_su_dung=?,ngay_bat_dau=?,ngay_ket_thuc=?,trang_thai=?,mo_ta=?,ap_dung_van_chuyen=?,chi_ap_dung_ha_noi=?
-                WHERE id=? AND ISNULL(xoa_mem,0)=0 AND so_luong_su_dung=?
+                WHERE id=? AND ISNULL(xoa_mem,0)=0 AND ISNULL(ap_dung_van_chuyen,0)=0 AND so_luong_su_dung=?
                 """, f.getTen_phieu_giam_gia(), f.getLoai_phieu_giam_gia(), f.getGia_tri_giam_gia(),
                     f.getSo_tien_giam_toi_da(), f.getHoa_don_toi_thieu(), f.getSo_luong_su_dung(),
                     f.getNgay_bat_dau(), f.getNgay_ket_thuc(), f.getTrang_thai(), f.getMo_ta(),f.getAp_dung_van_chuyen(),haNoi, id, f.getSo_luong_cu());

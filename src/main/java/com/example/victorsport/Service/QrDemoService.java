@@ -137,11 +137,12 @@ public class QrDemoService {
         var don=dons.get(0);int tt=((Number)don.get("trang_thai_hien_tai")).intValue();
         if(tt<1 || tt>3 || don.get("ngay_thanh_toan")!=null) throw new IllegalArgumentException("Đơn đã thanh toán, đã gửi hàng hoặc đã hủy. Không thể tạo lại QR.");
         var ds=jdbc.queryForList("""
-            SELECT gd.id,gd.so_tien,gd.trang_thai,gd.ma_yeu_cau,DATEDIFF_BIG(MILLISECOND,gd.thoi_gian_tao,SYSDATETIME())/1000 AS da_cho
+            SELECT TOP 1 gd.id,gd.so_tien,gd.trang_thai,gd.ma_yeu_cau,DATEDIFF_BIG(MILLISECOND,gd.thoi_gian_tao,SYSDATETIME())/1000 AS da_cho
             FROM giao_dich_thanh_toan gd WITH (UPDLOCK,HOLDLOCK) JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
             WHERE gd.id_hoa_don=? AND pt.nha_cung_cap=N'QR_DEMO' AND ISNULL(gd.xoa_mem,0)=0
+            ORDER BY gd.id DESC
             """,id);
-        if(ds.size()!=1) throw new IllegalArgumentException("Không tìm thấy giao dịch QR hợp lệ.");
+        if(ds.isEmpty()) throw new IllegalArgumentException("Không tìm thấy giao dịch QR hợp lệ.");
         var gd=ds.get(0);
         if("thanh_cong".equals(gd.get("trang_thai"))) throw new IllegalArgumentException("Đơn đã thanh toán thành công.");
         // Hai lần bấm cùng mã chỉ tạo một mã mới, không làm mất hiệu lực mã vừa hiển thị.
@@ -205,12 +206,13 @@ public class QrDemoService {
         if(dons.isEmpty()) throw new IllegalArgumentException("Không tìm thấy đơn của bạn.");
         var don=dons.get(0);
         if(((Number)don.get("trang_thai_hien_tai")).intValue()==6) throw new IllegalArgumentException("Đơn hàng đã hủy.");
-        var ds=jdbc.queryForList("""
-            SELECT gd.id,gd.so_tien,gd.trang_thai,DATEDIFF_BIG(MILLISECOND,gd.thoi_gian_tao,SYSDATETIME())/1000 AS da_cho
+        String sqlGiaoDich="""
+            SELECT TOP 1 gd.id,gd.so_tien,gd.trang_thai,DATEDIFF_BIG(MILLISECOND,gd.thoi_gian_tao,SYSDATETIME())/1000 AS da_cho
             FROM giao_dich_thanh_toan gd WITH (UPDLOCK,HOLDLOCK) JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
             WHERE gd.id_hoa_don=? AND pt.nha_cung_cap=N'QR_DEMO' AND ISNULL(gd.xoa_mem,0)=0
-            """,id);
-        if(ds.size()!=1) throw new IllegalArgumentException("Không tìm thấy giao dịch QR hợp lệ.");
+            """+(maQuet==null?" ORDER BY gd.id DESC":" AND gd.ma_yeu_cau=? ORDER BY gd.id DESC");
+        var ds=maQuet==null?jdbc.queryForList(sqlGiaoDich,id):jdbc.queryForList(sqlGiaoDich,id,maQuet);
+        if(ds.isEmpty()) throw new IllegalArgumentException("Không tìm thấy giao dịch QR hợp lệ.");
         var gd=ds.get(0);String hienTai=gd.get("trang_thai").toString();
         if(!"cho_thanh_toan".equals(hienTai)) return hienTai;
         if(((Number)gd.get("da_cho")).intValue()>=120) return "that_bai";

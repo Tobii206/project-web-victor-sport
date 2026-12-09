@@ -69,6 +69,8 @@ public class QuanLyKhachHangService {
         String tenDiaChi=chuoi(data,"ten_dia_chi",100,false);
         String thanhPho=chuoi(data,"thanh_pho",100,false),quan=chuoi(data,"quan",100,false),phuong=chuoi(data,"phuong",100,false);
         String diaChi=chuoi(data,"dia_chi_cu_the",255,false);
+        boolean coThongTinDiaChiNhap=!thanhPho.isEmpty()||!quan.isEmpty()||!phuong.isEmpty()||!tenDiaChi.isEmpty()||!diaChi.isEmpty();
+        if(id==null&&coThongTinDiaChiNhap&&diaChi.isEmpty()) throw new IllegalArgumentException("Vui lòng nhập địa chỉ cụ thể.");
         // Khóa khi kiểm tra trùng tài khoản để tránh hai lần thêm đồng thời.
         jdbc.queryForList("SELECT id FROM khach_hang WITH (UPDLOCK,HOLDLOCK)");
         if(id!=null) lay(id);
@@ -77,7 +79,7 @@ public class QuanLyKhachHangService {
         Integer trungNhanVien=jdbc.queryForObject("SELECT COUNT(*) FROM nhan_vien WHERE LOWER(LTRIM(RTRIM(email)))=?",Integer.class,taiKhoan);
         if(trungNhanVien!=null&&trungNhanVien>0) throw new IllegalArgumentException("Tên tài khoản trùng email đăng nhập nhân viên. Vui lòng chọn tên khác.");
         List<Map<String,Object>> diaChiCu=id==null?List.of():jdbc.queryForList("SELECT TOP 1 id FROM dia_chi_khach_hang WHERE id_khach_hang=? AND ISNULL(xoa_mem,0)=0 ORDER BY mac_dinh DESC,id",id);
-        boolean coDiaChi=!diaChi.isEmpty()||!thanhPho.isEmpty()||!quan.isEmpty()||!phuong.isEmpty()||!tenDiaChi.isEmpty()||!diaChiCu.isEmpty();
+        boolean coDiaChi=coThongTinDiaChiNhap||!diaChiCu.isEmpty();
         if(coDiaChi&&diaChi.isEmpty()) throw new IllegalArgumentException("Vui lòng nhập địa chỉ cụ thể.");
         boolean hoatDong="1".equals(trangThai);
         String matKhauLuu=matKhau.isEmpty()?null:new BCryptPasswordEncoder().encode(matKhau);

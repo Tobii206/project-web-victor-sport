@@ -43,10 +43,13 @@ public class QuanLyDotGiamGiaController {
 
     @GetMapping
     public String danhSach(@RequestParam(defaultValue="") String tuKhoa,
-                           @RequestParam(defaultValue="") String trangThai, HttpSession session, Model model) {
+                           @RequestParam(defaultValue="") String trangThai,@RequestParam(defaultValue="") String kieuGiam,
+                           @RequestParam(defaultValue="") String tuNgay,@RequestParam(defaultValue="") String denNgay,HttpSession session, Model model) {
         if (xem(session, model) == null) return "redirect:/login";
-        model.addAttribute("tuKhoa", tuKhoa); model.addAttribute("trangThai", trangThai);
-        try { model.addAttribute("danhSach", service.tim(tuKhoa, trangThai)); }
+        model.addAttribute("tuKhoa", tuKhoa); model.addAttribute("trangThai", trangThai);model.addAttribute("kieuGiam",kieuGiam);
+        model.addAttribute("tuNgay",tuNgay);model.addAttribute("denNgay",denNgay);
+        try { model.addAttribute("danhSach", service.tim(tuKhoa,trangThai,kieuGiam,tuNgay,denNgay)); }
+        catch (IllegalArgumentException e) {model.addAttribute("danhSach",List.of());model.addAttribute("error",e.getMessage());}
         catch (DataAccessException e) { model.addAttribute("error", "Chưa tải được danh sách. Vui lòng thử lại."); }
         return "admin/promotion/show";
     }

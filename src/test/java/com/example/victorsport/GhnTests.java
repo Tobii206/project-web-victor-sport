@@ -2,6 +2,7 @@ package com.example.victorsport;
 
 import com.example.victorsport.Config.GhnConfig;
 import com.example.victorsport.Dto.TinhPhiGhnForm;
+import com.example.victorsport.Dto.TinhPhiGuiTraGhnForm;
 import com.example.victorsport.Service.GhnService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.*;
@@ -30,6 +31,12 @@ class GhnTests {
         assertThrows(IllegalStateException.class,()->new GhnService(new GhnConfig(),builder).tinh());
         server.verify();
     }
+    @Test void taoVanDonTraHangChiCanDiaChiKhoDangTenMoiKhongBatBuocMaDiaChiCu(){
+        var config=config();config.setFromPhone("0325327602");config.setFromAddress("Số 1 đường A");
+        config.setFromProvinceName("Hà Nội");config.setFromWardName("Phường A");
+        var builder=RestClient.builder();MockRestServiceServer.bindTo(builder).build();
+        assertTrue(new GhnService(config,builder).khoTraHangSanSang());
+    }
     @Test void dungStagingHeaderVaGetDiaChiGiuSoKhongDauMaXa() {
         var builder=RestClient.builder(); var server=MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo(URL+"/master-data/ward?district_id=1444")).andExpect(method(HttpMethod.GET))
@@ -48,6 +55,19 @@ class GhnTests {
                     """))
                 .andRespond(withSuccess("{\"code\":200,\"data\":{\"total\":32500}}",MediaType.APPLICATION_JSON));
         assertEquals(new BigDecimal("32500"),new GhnService(config(),builder).tinhPhi(form())); server.verify();
+    }
+    @Test void tinhPhiGuiTraDungChieuKhachDenKhoCuaHang() {
+        var builder=RestClient.builder(); var server=MockRestServiceServer.bindTo(builder).build();
+        var config=config();config.setFromDistrictId(999);config.setFromWardCode("00999");
+        diaChiHopLe(server);
+        server.expect(requestTo(URL+"/v2/shipping-order/fee")).andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("""
+                    {"from_district_id":1444,"from_ward_code":"00123","to_district_id":999,"to_ward_code":"00999","weight":1000,"length":35,"width":25,"height":15,"insurance_value":0,"service_type_id":2}
+                    """))
+                .andRespond(withSuccess("{\"code\":200,\"data\":{\"total\":28000}}",MediaType.APPLICATION_JSON));
+        var reverse=new TinhPhiGuiTraGhnForm(201,1444,"00123");
+        assertEquals(new BigDecimal("28000"),new GhnService(config,builder).tinhPhiGuiTra(reverse,1000,35,25,15));
+        server.verify();
     }
     @Test void diaChiKhongKhopKhongGoiTinhPhi() {
         var builder=RestClient.builder(); var server=MockRestServiceServer.bindTo(builder).build();

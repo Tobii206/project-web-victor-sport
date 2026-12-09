@@ -63,7 +63,7 @@ class JspViewsTests {
                     boolean admin=mau.equals("return-admin")||mau.equals("return-list");
                     request.setAttribute("quanTri",admin);request.setAttribute("baseTra",admin?"/quan-ly/tra-hang":"/tra-hang");
                     request.setAttribute("csrfTraHang","test-csrf");request.setAttribute("maTao",java.util.UUID.randomUUID().toString());
-                    request.setAttribute("activeMenu","tra-hang");request.setAttribute("nganHang",com.example.victorsport.Service.TraHangService.NGAN_HANG);
+                    request.setAttribute("activeMenu","tra-hang");
                     request.setAttribute("lyDo",com.example.victorsport.Service.TraHangService.LY_DO);request.setAttribute("trangThaiTra",com.example.victorsport.Service.TraHangService.TRANG_THAI);
                     request.setAttribute("currentUser",new com.example.victorsport.Dto.NguoiDungDangNhap(1,"test@local","Quản trị viên","Quản trị viên"));
                     var hd=new java.util.HashMap<String,Object>();hd.put("id",111);hd.put("id_khach_hang",7);hd.put("ma_hoa_don","HD00111");hd.put("ten_khach_hang","Khách kiểm tra");hd.put("trang_thai_hien_tai",5);request.setAttribute("don",hd);

@@ -1,6 +1,7 @@
 package com.example.victorsport.Service;
 
 import com.example.victorsport.Service.TraHangService.Quyen;
+import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ public class DoiHangService {
     }
     private final JdbcTemplate jdbc;
     @org.springframework.beans.factory.annotation.Autowired(required=false) private ChuongTrucTuyenService chuong;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private GhnService ghn;
     public DoiHangService(JdbcTemplate jdbc){this.jdbc=jdbc;}
     private static int n(Object v){return v instanceof Number x?x.intValue():0;}
     private static String text(Object v){return Objects.toString(v,"");}
@@ -130,6 +132,45 @@ public class DoiHangService {
         if("huy".equals(action)){if(!Set.of("CHO_XAC_NHAN","DA_XAC_NHAN").contains(status))throw new IllegalArgumentException("Chỉ hủy yêu cầu trước khi gửi hoặc bàn giao hàng.");if("DA_XAC_NHAN".equals(status))release(request);transition(request,status,"DA_HUY","Khách đã hủy yêu cầu đổi hàng.",q);}
         else if("gui-hang".equals(action)){if(!"DA_XAC_NHAN".equals(status)||!"GUI_HANG".equals(r.get("hinh_thuc_tra")))throw new IllegalArgumentException("Yêu cầu cần được chấp nhận và chọn gửi hàng về.");carrier=clean(carrier,2,100,"Đơn vị vận chuyển");tracking=clean(tracking,3,100,"Mã vận đơn");if(!tracking.matches("[A-Za-z0-9_-]{3,100}"))throw new IllegalArgumentException("Mã vận đơn không hợp lệ.");jdbc.update("UPDATE yeu_cau_doi_hang SET hang_van_chuyen=?,ma_van_don=? WHERE id=?",carrier,tracking,request);transition(request,status,"DANG_GUI_HANG","Khách đã gửi hàng về · "+carrier+" · "+tracking,q);}
         else throw new IllegalArgumentException("Thao tác không hợp lệ.");
+    }
+    @Transactional public String taoVanDonGhn(int request,Quyen q){
+        if(ghn==null||!ghn.sanSang()||!ghn.khoTraHangSanSang())throw new IllegalStateException("GHN hoặc địa chỉ kho nhận hàng trả chưa được cấu hình. Vui lòng liên hệ cửa hàng.");
+        var r=locked(request,q);String status=text(r.get("trang_thai"));
+        if(!"DA_XAC_NHAN".equals(status)||!"GUI_HANG".equals(r.get("hinh_thuc_tra")))
+            throw new IllegalArgumentException("Chỉ tạo vận đơn GHN cho yêu cầu đổi hàng đã được cửa hàng chấp nhận và chọn gửi hàng về.");
+        if(r.get("ma_van_don")!=null)throw new IllegalArgumentException("Yêu cầu này đã có mã vận đơn GHN.");
+        int orderId=n(r.get("id_hoa_don"));var hd=don(orderId,q,false);
+        String tenNguoiGui=text(hd.get("ten_khach_hang")).trim(),sdtNguoiGui=text(hd.get("so_dien_thoai_khach_hang")).trim();
+        String diaChi=text(hd.get("dia_chi_khach_hang")).trim();
+        if(tenNguoiGui.isBlank()||!sdtNguoiGui.matches("0[0-9]{9}")||diaChi.isBlank())
+            throw new IllegalArgumentException("Đơn hàng thiếu tên, số điện thoại hoặc địa chỉ nhận hợp lệ để tạo vận đơn GHN.");
+        String tinh,xa;
+        var area=jdbc.queryForList("SELECT ten_tinh,ten_xa FROM van_don_ghn WHERE id_hoa_don=?",orderId);
+        if(!area.isEmpty()){
+            tinh=text(area.get(0).get("ten_tinh")).trim();xa=text(area.get(0).get("ten_xa")).trim();
+        }else{
+            String[] parts=Arrays.stream(diaChi.split(",")).map(String::trim).filter(v->!v.isBlank()).toArray(String[]::new);
+            if(parts.length<3)throw new IllegalArgumentException("Địa chỉ trong đơn hàng chưa có phường/xã và tỉnh/thành để GHN lấy hàng.");
+            tinh=parts[parts.length-1];xa=parts[parts.length-2];diaChi=String.join(", ",Arrays.copyOf(parts,parts.length-2));
+        }
+        if(tinh.isBlank()||xa.isBlank())throw new IllegalArgumentException("Địa chỉ GHN của đơn hàng chưa đủ tỉnh/thành và phường/xã.");
+        String tail=", "+xa+", "+tinh;if(!diaChi.toLowerCase(Locale.ROOT).endsWith(tail.toLowerCase(Locale.ROOT)))diaChi+=tail;
+        if(diaChi.length()>255)throw new IllegalArgumentException("Địa chỉ lấy hàng trong đơn vượt quá 255 ký tự GHN cho phép.");
+        long quantity=jdbc.queryForList("SELECT so_luong FROM chi_tiet_doi_hang WHERE id_yeu_cau=?",request).stream().mapToLong(row->n(row.get("so_luong"))).sum();
+        if(quantity<1||quantity>1000)throw new IllegalArgumentException("Số lượng sản phẩm đổi không hợp lệ để gửi GHN.");
+        int[] size=ghn.kichThuoc((int)quantity);var body=new LinkedHashMap<String,Object>();
+        body.put("from_name",tenNguoiGui);body.put("from_phone",sdtNguoiGui);body.put("from_address",diaChi);body.put("from_province_name",tinh);body.put("from_ward_name",xa);body.put("is_new_from_address",true);
+        body.put("to_name",ghn.tenKho());body.put("to_phone",ghn.sdtKho());body.put("to_address",ghn.diaChiKho());body.put("to_province_name",ghn.tinhKho());body.put("to_ward_name",ghn.xaKho());body.put("is_new_to_address",true);
+        body.put("payment_type_id",1); // Người gửi là khách hàng nên khách chịu phí gửi về cửa hàng.
+        body.put("required_note","KHONGCHOXEMHANG");body.put("service_type_id",2);body.put("content","Hàng khách gửi đổi VictorSport");
+        body.put("weight",size[0]);body.put("length",size[1]);body.put("width",size[2]);body.put("height",size[3]);body.put("insurance_value",0);body.put("cod_amount",0);body.put("client_order_code","DH"+request);
+        var data=ghn.taoDonTraHang(body);String tracking=text(data.get("order_code"));
+        if(!tracking.matches("[A-Za-z0-9_-]{1,50}"))throw new IllegalStateException("GHN chưa trả mã vận đơn hợp lệ. Vui lòng thử lại với cùng yêu cầu.");
+        BigDecimal fee=ghn.docPhi(data);
+        if(jdbc.update("UPDATE yeu_cau_doi_hang SET hang_van_chuyen=N'GHN',ma_van_don=?,phi_gui_tra_ghn=?,ngay_cap_nhat=SYSDATETIME() WHERE id=? AND trang_thai='DA_XAC_NHAN' AND ma_van_don IS NULL",tracking,fee,request)!=1)
+            throw new IllegalArgumentException("Trạng thái yêu cầu vừa thay đổi. Tải lại trang để kiểm tra mã vận đơn.");
+        transition(request,status,"DANG_GUI_HANG","Đã tạo vận đơn GHN chiều khách → cửa hàng: "+tracking+" · khách thanh toán phí gửi "+fee.toPlainString()+" đ.",q);
+        return tracking;
     }
     @Transactional public void staffAction(int request,Quyen q,String action,String note){staff(q);var r=locked(request,q);String status=text(r.get("trang_thai"));note=clean(note,0,1000,"Ghi chú xử lý");
         switch(action){

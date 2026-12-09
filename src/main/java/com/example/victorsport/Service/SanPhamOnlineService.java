@@ -273,7 +273,7 @@ public class SanPhamOnlineService {
         Integer id=null;
         BigDecimal giamTotNhat=BigDecimal.ZERO;
         for(var phieu:cacPhieu) {
-            BigDecimal giam=((BigDecimal)phieu.get("tien_giam")).add((BigDecimal)phieu.getOrDefault("giam_phi_van_chuyen",BigDecimal.ZERO));
+            BigDecimal giam=(BigDecimal)phieu.get("tien_giam");
             if(id==null || giam.compareTo(giamTotNhat)>0) {
                 id=((Number)phieu.get("id")).intValue();giamTotNhat=giam;
             }
@@ -284,8 +284,7 @@ public class SanPhamOnlineService {
     public Integer chonPhieuTotNhat(List<Map<String,Object>> cacPhieu,BigDecimal giamTheoDot) {
         Integer id=null;BigDecimal loiThem=BigDecimal.ZERO;
         for(var phieu:cacPhieu) {
-            BigDecimal loi=((BigDecimal)phieu.get("tien_giam")).subtract(giamTheoDot).max(BigDecimal.ZERO)
-                    .add((BigDecimal)phieu.getOrDefault("giam_phi_van_chuyen",BigDecimal.ZERO));
+            BigDecimal loi=((BigDecimal)phieu.get("tien_giam")).subtract(giamTheoDot).max(BigDecimal.ZERO);
             boolean giamBangDot=((BigDecimal)phieu.get("tien_giam")).signum()>0
                     && ((BigDecimal)phieu.get("tien_giam")).compareTo(giamTheoDot)>=0;
             if(loi.compareTo(loiThem)>0 || (id==null && giamBangDot)) {id=((Number)phieu.get("id")).intValue();loiThem=loi;}
@@ -325,15 +324,15 @@ public class SanPhamOnlineService {
         var ds=jdbc.queryForList("""
                 SELECT * FROM phieu_giam_gia WHERE ISNULL(xoa_mem,0)=0 AND trang_thai=1
                   AND CAST(GETDATE() AS DATE) BETWEEN ngay_bat_dau AND ngay_ket_thuc
-                  AND so_luong_su_dung>0 AND ISNULL(hoa_don_toi_thieu,0)<=? ORDER BY id DESC
+                  AND so_luong_su_dung>0 AND ISNULL(hoa_don_toi_thieu,0)<=?
+                  AND ISNULL(ap_dung_van_chuyen,0)=0 ORDER BY id DESC
                 """,tongGoc);
         var ketQua=new ArrayList<Map<String,Object>>();
         for(var phieu:ds) {
-            boolean freeship=laPhieuFreeship(phieu);
-            phieu.put("freeship",freeship);
-            phieu.put("noi_thanh",laFreeshipNoiThanh(phieu));
-            phieu.put("tien_giam",freeship ? BigDecimal.ZERO : tinhGiamPhieu(phieu,tongGoc));
-            phieu.put("giam_phi_van_chuyen",freeship?tinhGiamPhieu(phieu,phi):BigDecimal.ZERO);
+            phieu.put("freeship",false);
+            phieu.put("noi_thanh",false);
+            phieu.put("tien_giam",tinhGiamPhieu(phieu,tongGoc));
+            phieu.put("giam_phi_van_chuyen",BigDecimal.ZERO);
             ketQua.add(phieu);
         }
         return ketQua;
@@ -401,23 +400,13 @@ public class SanPhamOnlineService {
                     SELECT * FROM phieu_giam_gia WITH (UPDLOCK,HOLDLOCK)
                     WHERE id=? AND ISNULL(xoa_mem,0)=0 AND trang_thai=1 AND so_luong_su_dung>0
                       AND CAST(GETDATE() AS DATE) BETWEEN ngay_bat_dau AND ngay_ket_thuc
-                      AND ISNULL(hoa_don_toi_thieu,0)<=?
+                      AND ISNULL(hoa_don_toi_thieu,0)<=? AND ISNULL(ap_dung_van_chuyen,0)=0
                     """,idPhieuGiamGia,tongGoc);
             if(cacPhieu.isEmpty()) throw new IllegalArgumentException("Phiếu đã hết hạn, hết lượt hoặc đơn hàng chưa đủ điều kiện. Vui lòng chọn lại.");
-            boolean freeship=laPhieuFreeship(cacPhieu.get(0));
-            String tinhNhan=dungGhn()?baoGia.tenTinh():tinhTuDiaChi(diaChi);
-            if(laFreeshipNoiThanh(cacPhieu.get(0)) && !laHaNoi(tinhNhan))
-                throw new IllegalArgumentException("Phiếu giảm giá vận chuyển nội thành chỉ áp dụng cho địa chỉ nhận hàng tại Hà Nội. Vui lòng chọn phiếu khác.");
-            if(!freeship) {
-                BigDecimal giamPhieu=tinhGiamPhieu(cacPhieu.get(0),tongGoc);
-                tong=tongGoc.subtract(giamPhieu);
-                if(giamPhieu.signum()>0) phieuApDung=idPhieuGiamGia;
-            }
-            else {
-                BigDecimal giamPhi=tinhGiamPhieu(cacPhieu.get(0),phi);
-                phi=phi.subtract(giamPhi);
-                if(giamPhi.signum()>0) phieuApDung=idPhieuGiamGia;
-            }
+            if(laPhieuFreeship(cacPhieu.get(0))) throw new IllegalArgumentException("Phiếu giảm phí vận chuyển không còn được hỗ trợ. Vui lòng chọn phiếu giảm tiền hàng khác.");
+            BigDecimal giamPhieu=tinhGiamPhieu(cacPhieu.get(0),tongGoc);
+            tong=tongGoc.subtract(giamPhieu);
+            if(giamPhieu.signum()>0) phieuApDung=idPhieuGiamGia;
             if(tongTienDuKien==null || tong.add(phi).compareTo(tongTienDuKien)!=0)
                 throw new IllegalArgumentException("Ưu đãi hoặc tổng tiền đã thay đổi. Vui lòng kiểm tra lại trước khi đặt hàng.");
             if(phieuApDung!=null && jdbc.update("UPDATE phieu_giam_gia SET so_luong_su_dung=so_luong_su_dung-1 WHERE id=? AND so_luong_su_dung>0",phieuApDung)!=1)

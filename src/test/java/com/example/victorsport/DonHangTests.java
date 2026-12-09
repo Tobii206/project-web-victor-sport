@@ -260,15 +260,11 @@ class DonHangTests {
         verify(service).xacNhanThanhToan(10,2);
     }
 
-    @Test void khachChiDuocXacNhanBangIdTrongPhien() throws Exception {
+    @Test void khachKhongConEndpointXacNhanDaNhanHang() throws Exception {
         var service = mock(HoaDonService.class);
         var mvc = MockMvcBuilders.standaloneSetup(new DonHangController(service)).build();
-        mvc.perform(post("/don-hang/10/da-nhan-hang")).andExpect(redirectedUrl("/login"));
-        mvc.perform(post("/don-hang/10/da-nhan-hang").session(nhanVien("Quản trị viên"))).andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/don-hang/10/da-nhan-hang").session(khach())).andExpect(status().isNotFound());
         verifyNoInteractions(service);
-        mvc.perform(post("/don-hang/10/da-nhan-hang").session(khach()).param("idKhachHang","999"))
-                .andExpect(redirectedUrl("/don-hang/10")).andExpect(flash().attributeExists("success"));
-        verify(service).xacNhanDaNhanHang(10,7);
     }
 
     @Test void khongDuocXemSanPhamVaLichSuCuaDonKhac() throws Exception {
@@ -288,15 +284,6 @@ class DonHangTests {
                 .andExpect(header().string("Cache-Control","no-store"));
         mvc.perform(get("/don-hang/10").session(s)).andExpect(view().name("client/order/detail"));
         verify(service).layDonCuaKhach(7);verify(service).layDonCuaKhach(10,7);
-    }
-
-    @Test void loiNhanHangHienThongBaoVaKhongBaoThanhCong() throws Exception {
-        var service = mock(HoaDonService.class);
-        doThrow(new IllegalArgumentException("Đơn không đang vận chuyển.")).when(service).xacNhanDaNhanHang(10,7);
-        MockMvcBuilders.standaloneSetup(new DonHangController(service)).build()
-                .perform(post("/don-hang/10/da-nhan-hang").session(khach()).param("quayLai","danh-sach"))
-                .andExpect(redirectedUrl("/don-hang")).andExpect(flash().attribute("error","Đơn không đang vận chuyển."))
-                .andExpect(flash().attributeCount(1));
     }
 
     @Test void donDaNhanHoacDangVanChuyenKhongDuocAdminXacNhanLai() {

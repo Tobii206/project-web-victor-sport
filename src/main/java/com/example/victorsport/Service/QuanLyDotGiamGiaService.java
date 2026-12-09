@@ -23,6 +23,9 @@ public class QuanLyDotGiamGiaService {
     }
 
     public List<Map<String,Object>> tim(String tuKhoa, String trangThai) {
+        return tim(tuKhoa,trangThai,"","","");
+    }
+    public List<Map<String,Object>> tim(String tuKhoa,String trangThai,String kieuGiam,String tuNgay,String denNgay) {
         String sql = "SELECT d.*, (SELECT COUNT(*) FROM chi_tiet_dot_giam_gia ct WHERE ct.id_dot_giam_gia=d.id AND ISNULL(ct.xoa_mem,0)=0 AND ct.trang_thai=1) AS so_mau FROM dot_giam_gia d WHERE ISNULL(d.xoa_mem,0)=0 AND (d.ten_dot_giam_gia COLLATE Vietnamese_100_CI_AI LIKE ? OR d.ma_dot_giam_gia LIKE ?)";
         List<Object> args = new ArrayList<>();
         args.add("%" + tuKhoa.trim() + "%"); args.add("%" + tuKhoa.trim() + "%");
@@ -34,8 +37,16 @@ public class QuanLyDotGiamGiaService {
         else if("3".equals(trangThai)) {
             sql+=" AND d.trang_thai=1 AND d.ngay_bat_dau>? AND d.ngay_ket_thuc>=?";args.add(homNay);args.add(homNay);
         }
+        if("TIEN".equals(kieuGiam)||"PHAN_TRAM".equals(kieuGiam)){sql+=" AND d.loai_giam_gia=?";args.add("TIEN".equals(kieuGiam)?1:0);}
+        LocalDate tu=parseNgay(tuNgay),den=parseNgay(denNgay);
+        if(tu!=null&&den!=null&&tu.isAfter(den))throw new IllegalArgumentException("Ngày kết thúc lọc phải bằng hoặc sau ngày bắt đầu.");
+        if(tu!=null&&den!=null){sql+=" AND d.ngay_bat_dau<=? AND d.ngay_ket_thuc>=?";args.add(den);args.add(tu);}
+        else if(tu!=null){sql+=" AND d.ngay_ket_thuc>=?";args.add(tu);}
+        else if(den!=null){sql+=" AND d.ngay_bat_dau<=?";args.add(den);}
         return jdbc.queryForList(sql + " ORDER BY d.id DESC", args.toArray()).stream().map(d->themTrangThai(d,homNay)).toList();
     }
+
+    private static LocalDate parseNgay(String value){if(value==null||value.isBlank())return null;try{return LocalDate.parse(value.trim());}catch(java.time.format.DateTimeParseException e){throw new IllegalArgumentException("Ngày lọc không hợp lệ.");}}
 
     public static String tenTrangThai(Map<String,Object> data,LocalDate homNay) {
         Object ngay=data.get("ngay_ket_thuc");

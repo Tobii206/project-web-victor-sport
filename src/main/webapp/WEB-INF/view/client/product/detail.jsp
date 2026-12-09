@@ -92,36 +92,10 @@
         </c:choose>
         </div>
         <div id="chinhSachDoiTra" class="online-info-content" hidden>
-            <p><strong>VictorSport luôn trân trọng sự tín nhiệm của quý khách dành cho chúng tôi. Chính vì vậy, chúng tôi luôn cố gắng mang đến quý khách những sản phẩm chất lượng cao và tiết kiệm chi phí.</strong></p>
-            <p>Thay cho cam kết về chất lượng sản phẩm, VictorSport thực hiện chính sách đổi trả hàng hóa. Theo đó, tất cả các sản phẩm được mua tại VictorSport đều có thể đổi size và mẫu trong vòng 07 ngày sau khi nhận hàng.</p>
-            <p>Để được thực hiện đổi hàng hóa, quý khách cần giữ lại hóa đơn mua hàng tại VictorSport. Sản phẩm được đổi phải đáp ứng các điều kiện trong chính sách đổi trả hàng hóa.</p>
-            <p><strong>VictorSport thực hiện đổi hàng hoặc trả lại tiền cho quý khách, nhưng không hoàn lại phí vận chuyển hoặc lệ phí giao hàng, trừ những trường hợp sau:</strong></p>
-            <ul>
-                <li>Không đúng chủng loại, mẫu mã như quý khách đặt hàng.</li>
-                <li>Tình trạng bên ngoài bị ảnh hưởng như bong tróc, bể vỡ xảy ra trong quá trình vận chuyển.</li>
-                <li>Không đạt chất lượng: phát hiện hàng giả, hàng kém chất lượng, không phải hàng chính hãng.</li>
-            </ul>
-            <p>Quý khách vui lòng kiểm tra hàng hóa và ký nhận tình trạng với nhân viên giao hàng ngay khi nhận hàng. Khi phát hiện một trong các trường hợp trên, quý khách có thể trao đổi trực tiếp với nhân viên giao hàng hoặc phản hồi cho VictorSport trong vòng 24 giờ qua hotline: <a href="tel:0325327602">0325327602</a>.</p>
-            <p><strong>VictorSport sẽ không chấp nhận đổi trả hàng khi:</strong></p>
-            <ul>
-                <li>Hàng hóa là hàng đặt trước (order).</li>
-                <li>Thời điểm thông báo đổi trả quá 07 ngày kể từ khi quý khách nhận hàng.</li>
-                <li>Quý khách tự làm ảnh hưởng tình trạng bên ngoài như rách bao bì, bong tróc, bể vỡ, bị bẩn, hư hại, không còn nguyên vẹn như ban đầu.</li>
-                <li>Quý khách sử dụng không đúng chỉ dẫn gây hỏng hóc hàng hóa.</li>
-                <li>Quý khách đã kiểm tra và ký nhận tình trạng hàng hóa nhưng không phản hồi trong vòng 24 giờ kể từ lúc ký nhận hàng.</li>
-                <li>Không còn size hoặc mẫu mà khách hàng muốn đổi.</li>
-                <li>Đổi từ hàng hóa có sẵn sang hàng phải đặt trước.</li>
-                <li>Sản phẩm đã cắt tag hoặc mác.</li>
-                <li>Sản phẩm đã qua sử dụng.</li>
-            </ul>
-            <p><strong>VictorSport thực hiện đổi trả theo quy trình sau:</strong></p>
-            <ol>
-                <li><strong>Bước 1:</strong> Quý khách liên hệ trực tiếp với VictorSport qua hotline <a href="tel:0325327602">0325327602</a> để thông báo tình trạng hàng hóa cần đổi trả trong vòng 07 ngày kể từ khi nhận hàng.</li>
-                <li><strong>Bước 2:</strong> Nhân viên VictorSport tiếp nhận phản hồi và hướng dẫn quý khách cung cấp thông tin đơn hàng để kiểm tra.</li>
-                <li><strong>Bước 3:</strong> Quý khách gửi hàng cần đổi trả kèm hóa đơn về cửa hàng VictorSport tại Cầu Giấy, theo hướng dẫn của nhân viên, để chúng tôi kiểm tra.</li>
-                <li><strong>Bước 4:</strong> Sau khi kiểm tra và xác nhận sản phẩm đủ điều kiện đổi trả, VictorSport liên hệ lại với quý khách để xác nhận và gửi sản phẩm đổi về địa chỉ quý khách cung cấp.</li>
-            </ol>
-            <p class="online-return-note"><em><strong>Lưu ý:</strong> Quý khách chịu phí vận chuyển hai chiều khi đổi trả. Chỉ hỗ trợ đổi sản phẩm một lần duy nhất.</em></p>
+            <p><strong>Đổi size hoặc màu:</strong> áp dụng cho sản phẩm còn nguyên vẹn khi khách chọn nhầm, trong vòng 15 ngày kể từ ngày nhận hàng. Chỉ đổi sang biến thể cùng sản phẩm, cùng giá và còn hàng.</p>
+            <p><strong>Trả hàng / hoàn tiền:</strong> áp dụng khi sản phẩm bị lỗi, giao nhầm hoặc không đúng mô tả. Khoản hoàn dự kiến bằng 80% giá trị hàng thực trả sau giảm giá, không bao gồm phí giao hàng lúc mua. Cửa hàng kiểm tra hàng và xác nhận khoản hoàn trước khi thực hiện.</p>
+            <p><strong>Phí gửi trả:</strong> nếu khách chọn gửi hàng về cửa hàng, VictorSport chịu phí gửi trả. Vui lòng chờ cửa hàng hướng dẫn hoặc cung cấp mã gửi trả do cửa hàng thanh toán; không tự trả cước trước. Đơn mua tại quầy có thể mang hàng trực tiếp đến cửa hàng.</p>
+            <p>Tạo và theo dõi yêu cầu trong chi tiết đơn hàng. Xem đầy đủ <a href="/chinh-sach-doi-tra">chính sách đổi trả</a> hoặc gọi <a href="tel:0325327602">0325 327 602</a> để được hỗ trợ.</p>
         </div>
     </section>
     <section class="online-related" aria-labelledby="tieuDeCungLoai">
@@ -247,7 +221,7 @@
             <ul>
                 <li><a href="/tra-cuu-don-hang">Tra cứu đơn hàng</a></li>
                 <li><a href="/#nhu-cau">Hướng dẫn chọn size</a></li>
-                <li><a href="#san-pham">Chính sách đổi trả 7 ngày</a></li>
+                <li><a href="/chinh-sach-doi-tra">Chính sách đổi trả</a></li>
             </ul>
         </div>
         <div class="footer-column">

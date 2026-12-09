@@ -17,6 +17,33 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class QuanLySanPhamTests {
+    @Test void boSungTonKhoCongThemSoLuongVaGioiHanDauVao() {
+        var jdbc=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        when(jdbc.update(contains("SET so_luong=ISNULL(so_luong,0)+?"),eq(6),eq(9),eq(13),eq(7),eq(6))).thenReturn(1);
+        new QuanLySanPhamService(jdbc).boSungTonKho(7,13,6,9);
+        verify(jdbc).update(contains("SET so_luong=ISNULL(so_luong,0)+?"),eq(6),eq(9),eq(13),eq(7),eq(6));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,()->new QuanLySanPhamService(jdbc).boSungTonKho(7,13,0,9));
+        verifyNoMoreInteractions(jdbc);
+    }
+    @Test void boSungTonKhoTuChoiBienTheKhongHopLe() {
+        var jdbc=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        when(jdbc.update(contains("SET so_luong=ISNULL(so_luong,0)+?"),eq(2),eq(9),eq(13),eq(7),eq(2))).thenReturn(0);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,()->new QuanLySanPhamService(jdbc).boSungTonKho(7,13,2,9));
+        verify(jdbc).update(contains("SET so_luong=ISNULL(so_luong,0)+?"),eq(2),eq(9),eq(13),eq(7),eq(2));
+    }
+    @Test void boSungTonKhoChiAdminCoCsrfDuocThucHien() throws Exception {
+        var service=mock(QuanLySanPhamService.class);var s=session();
+        ((NguoiDungDangNhap)s.getAttribute(DangNhapController.KHOA_NGUOI_DUNG_DANG_NHAP)).themChucNang("PRODUCT_WRITE");
+        s.setAttribute("csrfBoSungKho","hop-le");
+        mvc(service).perform(post("/quan-ly/san-pham/7/mau/13/bo-sung").session(s).param("csrfBoSungKho","hop-le").param("soLuong","6"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern("/quan-ly/thong-ke*"))
+                .andExpect(flash().attribute("success","Đã bổ sung 6 đôi vào tồn kho."));
+        verify(service).boSungTonKho(7,13,6,1);
+        s.setAttribute("csrfBoSungKho","sai");
+        mvc(service).perform(post("/quan-ly/san-pham/7/mau/13/bo-sung").session(s).param("csrfBoSungKho","khong-khop").param("soLuong","6"))
+                .andExpect(status().isForbidden());
+        verifyNoMoreInteractions(service);
+    }
     @Test void themLaiCungAnhCungMauKhongTaoDongTrung() {
         var jdbc=mock(org.springframework.jdbc.core.JdbcTemplate.class);
         when(jdbc.queryForList("SELECT id FROM san_pham WITH (UPDLOCK,HOLDLOCK) WHERE id=? AND ISNULL(xoa_mem,0)=0",8))

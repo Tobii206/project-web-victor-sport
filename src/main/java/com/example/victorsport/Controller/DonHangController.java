@@ -112,20 +112,6 @@ public class DonHangController {
         return "redirect:/don-hang/"+id;
     }
 
-    @PostMapping("/{id}/da-nhan-hang")
-    public String daNhanHang(@PathVariable int id,@RequestParam(defaultValue="chi-tiet") String quayLai,
-                             HttpSession session,RedirectAttributes flash) {
-        Integer khach = khachHang(session);
-        if (khach == null) return "redirect:/login";
-        try {
-            service.xacNhanDaNhanHang(id,khach);
-            flash.addFlashAttribute("success","Đã xác nhận nhận hàng. Cảm ơn bạn đã mua sắm tại VictorSport!");
-        } catch (IllegalArgumentException e) { flash.addFlashAttribute("error",e.getMessage()); }
-        catch (DataAccessException e) { flash.addFlashAttribute("error","Chưa xác nhận được nhận hàng. Vui lòng thử lại."); }
-        if ("danh-sach".equals(quayLai)) return "redirect:/don-hang";
-        return "redirect:/don-hang/" + id;
-    }
-
     @PostMapping("/{id}/huy")
     public String huyDon(@PathVariable int id,@RequestParam(defaultValue="chi-tiet") String quayLai,
                          HttpSession session,RedirectAttributes flash) {

@@ -64,11 +64,11 @@ class LuongThanhToanMoiTests {
         new HoaDonService(jdbc).xacNhanThuTienCod(10,2);
         verify(jdbc,never()).update(anyString(),any(Object[].class));
     }
-    @Test void chonPhieuTotNhatTinhCaPhiShipVaKhongTruFreeShipVaoTienHang() {
+    @Test void chonPhieuTotNhatKhongTinhGiamPhiShip() {
         var service=new SanPhamOnlineService(mock(JdbcTemplate.class));
         ReflectionTestUtils.setField(service,"phiGiaoHang",new BigDecimal("30000"));
         var free=Map.<String,Object>of("id",2,"tien_giam",BigDecimal.ZERO,"giam_phi_van_chuyen",new BigDecimal("30000"));
-        assertEquals(2,service.chonPhieuTotNhat(List.of(Map.of("id",1,"tien_giam",new BigDecimal("20000")),free)));
+        assertEquals(1,service.chonPhieuTotNhat(List.of(Map.of("id",1,"tien_giam",new BigDecimal("20000")),free)));
         assertEquals(BigDecimal.ZERO,free.get("tien_giam"));
     }
     @Test void khachVangLaiKhongDungPhienKhongXemHoacSuaDuocDon() throws Exception {

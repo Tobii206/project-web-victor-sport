@@ -9,7 +9,7 @@
 <main class="store-container online-container">
 <c:if test="${not empty error}"><div class="account-error" role="alert" data-vs-flash="error"><c:out value="${error}"/></div></c:if>
 <c:if test="${not empty success}"><div class="online-success" role="status" data-vs-flash="success"><c:out value="${success}"/></div></c:if>
-<div class="don-hang-heading"><div><p class="eyebrow">VICTORSPORT</p><h1>Đơn hàng của tôi</h1><p class="subtle">Theo dõi đơn hàng và xác nhận khi bạn đã nhận được hàng.</p></div><a class="account-back" href="/#san-pham">Tiếp tục mua sắm →</a></div>
+<div class="don-hang-heading"><div><p class="eyebrow">VICTORSPORT</p><h1>Đơn hàng của tôi</h1><p class="subtle">Theo dõi đơn hàng. Trạng thái sẽ tự cập nhật khi GHN báo giao thành công.</p></div><a class="account-back" href="/#san-pham">Tiếp tục mua sắm →</a></div>
 <form class="don-hang-search" method="get" action="/don-hang" role="search"><div><label for="timDonHang">Tìm đơn hàng</label><input id="timDonHang" name="tuKhoa" maxlength="50" value="<c:out value='${tuKhoa}'/>" placeholder="Nhập mã đơn hàng hoặc mã vận đơn"></div><button type="submit" class="store-button">Tìm kiếm</button><c:if test="${not empty tuKhoa}"><a class="account-back" href="/don-hang">Xóa bộ lọc</a></c:if></form>
 <c:forEach items="${donHang}" var="don">
 <section class="account-card don-hang-card">
@@ -20,8 +20,6 @@
 <div class="don-hang-actions"><a class="store-button online-buy-now" href="/don-hang/${don.id}">Xem chi tiết</a>
 <c:if test="${(don.trang_thai_hien_tai >= 1 and don.trang_thai_hien_tai <= 3) and not don.co_thanh_toan}"><form method="post" action="/don-hang/${don.id}/huy" data-vs-confirm="Bạn muốn hủy đơn hàng này? Sản phẩm đã chọn trong đơn sẽ được hoàn lại tồn kho." data-vs-title="Hủy đơn hàng" data-vs-button="Hủy đơn hàng" data-vs-tone="danger">
 <input type="hidden" name="quayLai" value="danh-sach"><button class="store-button don-hang-cancel" type="submit">Hủy đơn</button></form></c:if>
-<c:if test="${don.trang_thai_hien_tai == 4}"><form method="post" action="/don-hang/${don.id}/da-nhan-hang" data-vs-confirm="Hãy kiểm tra đã nhận đủ hàng. Nếu thanh toán COD, chỉ xác nhận sau khi đã trả đủ tiền cho shipper; hệ thống sẽ đồng thời ghi nhận thanh toán." data-vs-title="Xác nhận đã nhận hàng" data-vs-button="Đã nhận hàng" data-vs-tone="normal">
-<input type="hidden" name="quayLai" value="danh-sach"><button class="store-button" type="submit">Đã nhận được hàng</button></form></c:if>
 </div></div></section>
 </c:forEach>
 <c:if test="${empty donHang and empty error}"><section class="account-card empty-state"><c:choose><c:when test="${not empty tuKhoa}"><h2>Không tìm thấy đơn hàng</h2><p>Kiểm tra mã đơn hàng hoặc mã vận đơn. Chỉ hiển thị đơn thuộc tài khoản của bạn.</p></c:when><c:otherwise><h2>Bạn chưa có đơn hàng online</h2><p>Đơn đặt bằng tài khoản này sẽ hiển thị tại đây.</p></c:otherwise></c:choose><a class="store-button" href="/#san-pham">Mua sắm ngay</a></section></c:if>

@@ -422,6 +422,9 @@ BEGIN
   dai INT NOT NULL, rong INT NOT NULL, cao INT NOT NULL,
   phi_bao_gia DECIMAL(18,0) NOT NULL CHECK(phi_bao_gia>=0),
   phi_thuc_te DECIMAL(18,0) NULL,
+  da_nhan_hang_hoan BIT NOT NULL CONSTRAINT DF_van_don_ghn_da_nhan_hoan DEFAULT 0,
+  ngay_nhan_hang_hoan DATETIME2 NULL,
+  nguoi_nhan_hang_hoan INT NULL,
   ngay_cap_nhat DATETIME2 NOT NULL DEFAULT SYSDATETIME()
  )
  CREATE UNIQUE INDEX UX_van_don_ghn_ma ON van_don_ghn(ma_van_don) WHERE ma_van_don IS NOT NULL

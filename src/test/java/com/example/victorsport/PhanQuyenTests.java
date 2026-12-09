@@ -60,7 +60,7 @@ class PhanQuyenTests {
                 mvc.perform(get(path).session(session)).andExpect(status().isOk());
                 mvc.perform(post(path).session(session)).andExpect(status().isForbidden());
             }
-            for(String path:new String[]{"/quan-ly/dot-giam-gia/them","/quan-ly/phieu-giam-gia/them","/quan-ly/phieu-giam-gia/them-freeship"})
+            for(String path:new String[]{"/quan-ly/dot-giam-gia/them","/quan-ly/phieu-giam-gia/them"})
                 mvc.perform(get(path).session(session)).andExpect(status().isForbidden());
             // Cùng phiên đăng nhập, thu hồi quyền ghi có hiệu lực ngay.
             when(service.layQuyen(2)).thenReturn(taoNguoiDung("Nhân viên", "PRODUCT_READ", "ORDER_READ"));

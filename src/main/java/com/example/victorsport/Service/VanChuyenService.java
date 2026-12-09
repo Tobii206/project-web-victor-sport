@@ -29,9 +29,10 @@ public class VanChuyenService {
                   ISNULL(SUM(CASE WHEN trang_thai_hien_tai=2 THEN 1 ELSE 0 END),0) AS da_xac_nhan,
                   ISNULL(SUM(CASE WHEN trang_thai_hien_tai=3 THEN 1 ELSE 0 END),0) AS dang_chuan_bi,
                   ISNULL(SUM(CASE WHEN trang_thai_hien_tai=4 THEN 1 ELSE 0 END),0) AS dang_giao,
+                  ISNULL(SUM(CASE WHEN trang_thai_hien_tai=4 AND vd.trang_thai IN ('waiting_to_return','return','return_transporting','return_sorting','returning','returned') AND ISNULL(vd.da_nhan_hang_hoan,0)=0 THEN 1 ELSE 0 END),0) AS dang_hoan_ve,
                   ISNULL(SUM(CASE WHEN trang_thai_hien_tai=5 THEN 1 ELSE 0 END),0) AS da_nhan,
                   ISNULL(SUM(CASE WHEN trang_thai_hien_tai=6 THEN 1 ELSE 0 END),0) AS da_huy
-                FROM hoa_don
+                FROM hoa_don LEFT JOIN van_don_ghn vd ON vd.id_hoa_don=hoa_don.id
                 """ + loc, thamSo.toArray());
         int soTrang = Math.max(1, (((Number)tongQuan.get("so_don")).intValue()+19)/20);
         int trangHienTai = Math.min(trang,soTrang);
@@ -40,11 +41,14 @@ public class VanChuyenService {
                 SELECT id,ma_hoa_don,ten_khach_hang,so_dien_thoai_khach_hang,dia_chi_khach_hang,
                   ngay_tao,phi_van_chuyen,tong_tien_sau_giam,trang_thai_hien_tai,
                   vd.id_hoa_don AS ghn_id_hoa_don,vd.ma_van_don,vd.trang_thai AS ghn_trang_thai,vd.phi_thuc_te,
+                  CASE WHEN vd.trang_thai IN ('waiting_to_return','return','return_transporting','return_sorting','returning','returned') AND ISNULL(vd.da_nhan_hang_hoan,0)=0 THEN 1 ELSE 0 END AS dang_tra_ve,
+                  ISNULL(vd.da_nhan_hang_hoan,0) AS da_nhan_hang_hoan,
                   CASE WHEN COALESCE(pt.nha_cung_cap,CASE WHEN hoa_don.ghi_chu LIKE N'%COD%' THEN N'COD' END)=N'COD' THEN 1 ELSE 0 END AS la_cod,
                   ISNULL(thu.da_thu,0) AS da_thu,
-                  CASE trang_thai_hien_tai WHEN 1 THEN N'Chờ xác nhận' WHEN 2 THEN N'Đã xác nhận đơn'
+                  CASE WHEN trang_thai_hien_tai=4 AND vd.trang_thai IN ('waiting_to_return','return','return_transporting','return_sorting','returning','returned') AND ISNULL(vd.da_nhan_hang_hoan,0)=0 THEN N'Đang trả hàng về cửa hàng'
+                    ELSE CASE trang_thai_hien_tai WHEN 1 THEN N'Chờ xác nhận' WHEN 2 THEN N'Đã xác nhận đơn'
                     WHEN 3 THEN N'Đang chuẩn bị hàng' WHEN 4 THEN N'Đang vận chuyển'
-                    WHEN 5 THEN N'Đã nhận hàng' WHEN 6 THEN N'Đã hủy' END AS ten_trang_thai
+                    WHEN 5 THEN N'Đã nhận hàng' WHEN 6 THEN N'Đã hủy' END END AS ten_trang_thai
                 FROM hoa_don LEFT JOIN van_don_ghn vd ON vd.id_hoa_don=hoa_don.id
                 OUTER APPLY (SELECT TOP 1 pt.nha_cung_cap FROM giao_dich_thanh_toan gd
                     JOIN phuong_thuc_thanh_toan pt ON pt.id=gd.id_phuong_thuc_thanh_toan
